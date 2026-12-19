@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NeuroLens activation scope</title>
+<meta name="claude:search" content="An interactive scope that shows real neuron activations inside a transformer, layer by layer, for text (GPT-2) and images (a vision transformer). Scrub a slider or press play to watch information flow through attention and MLP blocks, see which neurons fire and how strongly, and click any neuron to inspect it. Colour-coded neuron grids on a deep navy field, like a weather map of a neural network.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@700;800&family=Red+Hat+Text:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+
+
+<header class="wrap">
+  <div class="top">
+    <div>
+      <h1>NeuroLens</h1>
+      <p>See how a transformer turns words or pictures into an answer. Every number here comes from a real model working on the input you choose.</p>
+    </div>
+    <div class="modes" role="group" aria-label="Model">
+      <button id="m-text" aria-pressed="true">Text · GPT-2 small</button>
+      <button id="m-vision" aria-pressed="false">Image · vision transformer</button>
+    </div>
+  </div>
+  <div class="chips" id="examples"></div>
+  <form id="live" hidden>
+    <textarea id="live-text" data-mode="text" placeholder="Type any text and press Run" aria-label="Your text"></textarea>
+    <button type="submit" data-mode="text">Run</button>
+    <input type="file" id="live-img" accept="image/*" hidden>
+    <button type="button" id="live-pick" data-mode="vision">Upload an image</button>
+  </form>
+  <p class="note" id="status">Loading…</p>
+</header>
+
+<section id="story" class="wrap" aria-label="The task"></section>
+
+<section id="scope" class="wrap">
+  <div class="row" style="justify-content:space-between;margin-bottom:8px">
+    <h2 id="inputtitle">Input tokens · tap one to follow it</h2>
+    <div class="row"><span class="lbl">Colour by</span>
+      <div class="seg" role="group" aria-label="Colour tokens by">
+        <button id="cb-activity" aria-pressed="true">Activity</button>
+        <button id="cb-attention" aria-pressed="false">Attention</button>
+        <button id="cb-neuron" aria-pressed="false">Pinned neuron</button>
+      </div>
+    </div>
+  </div>
+  <div id="inputview"></div>
+  <p class="keyline"><i></i>Colour, from dark to red: <span id="inputkey"></span></p>
+</section>
+
+<section id="map" class="wrap">
+  <div class="row" style="justify-content:space-between">
+    <h2>The model</h2>
+    <div class="row"><a class="lbl" href="#about">About this model</a>
+      <div class="seg" role="group" aria-label="View of the model">
+        <button id="v-flat" aria-pressed="true">Overview</button>
+        <button id="v-solid" aria-pressed="false">3D</button>
+        <button id="v-blue" aria-pressed="false">One layer up close</button>
+      </div>
+    </div>
+  </div>
+  <p class="note" id="viewnote"></p>
+  <div id="mapbox"><svg id="mapsvg" role="img" aria-label="Architecture diagram: embeddings, then attention and MLP in each layer, then the output. Use the depth slider to move through it."></svg>
+    <canvas id="solid" role="img" aria-label="3D view: one plate per block, one lane per token. Use the depth slider to move through it." hidden></canvas>
+    <canvas id="blue" role="img" aria-label="The operations inside one layer: attention, then neurons, each added back to the running total." hidden></canvas>
+  </div>
+  <div class="ctl">
+    <button id="prev" aria-label="Previous step">◀</button>
+    <button id="play">Play</button>
+    <button id="next" aria-label="Next step">▶</button>
+    <input type="range" id="stage" min="0" max="24" value="0" aria-label="Depth">
+    <span id="stagelbl">Embed</span>
+  </div>
+</section>
+
+<section id="lesson" class="wrap" aria-label="Guided lesson">
+  <nav id="chapters" aria-label="Chapters"></nav>
+  <div id="here"><h2 id="heretitle"></h2><div id="inside"></div></div>
+  <div id="stagebox">
+    <canvas id="scene" role="img"></canvas>
+    <div id="caption">
+      <span class="lbl" id="stepno"></span>
+      <div aria-live="polite"><h2 id="steptitle"></h2><p id="steptext"></p></div>
+      <div id="dots"></div>
+      <div class="row"><button id="stepback">Back</button><button id="replay">Replay</button><button id="stepnext">Next</button></div>
+    </div>
+  </div>
+  <div id="instory"></div>
+  <div id="beyond"></div>
+</section>
+
+<section id="about" class="wrap" hidden></section>
+
+<div class="wrap explore"><h2>Explore the real numbers</h2><p class="note">The same step, with every value. Nothing here is needed to follow the lesson.</p></div>
+<section id="main" class="wrap">
+  <div>
+    <div class="panel" id="p-attn">
+      <div class="ph"><h2 id="attntitle">Attention</h2><span class="lbl" id="attnsub"></span></div>
+      <p class="note" id="attnnote">Where the selected token looks in this layer, one row per head. Tap a row to colour the input by that head.</p>
+      <div id="attnbox"></div>
+    </div>
+    <div class="panel" id="p-mlp">
+      <div class="ph"><h2 id="mlptitle">MLP neurons</h2><span class="lbl" id="mlpsub"></span></div>
+      <p class="note">Each square is one neuron of this layer's MLP, for the selected token. Brighter means it fires harder. Tap a square to pin it.</p>
+      <canvas class="grid" id="mlpc"></canvas>
+      <div class="legend"></div><div class="lt"><span>0</span><span style="left:25%">0.5</span><span style="left:43%">1</span><span style="left:68%">2</span><span>4+</span></div>
+      <div class="stats">
+        <div><small>Firing above threshold</small><span class="big" id="s-frac">–</span></div>
+        <div><small>Mean |activation|</small><span class="big" id="s-mean">–</span></div>
+        <div><small>Strongest neuron</small><span class="big" id="s-max">–</span></div>
+      </div>
+      <div class="row"><label class="lbl" for="thr">Count a neuron as firing above</label><input type="range" id="thr" min="0.05" max="2" step="0.05" value="0.5"><b id="thrv">0.50</b></div>
+      <p class="lbl">Strongest neurons here</p>
+      <div class="toplist" id="toplist"></div>
+    </div>
+    <details class="panel" id="p-res" data-redraw>
+      <summary><h2 id="restitle">Residual stream</h2><span class="lbl" id="ressub"></span></summary>
+      <p class="note">The running total that every block adds to, one square per number. Cyan is negative, red is positive. A few squares are far larger than the rest and reach full colour early; researchers call them “massive activations”.</p>
+      <canvas class="grid narrow" id="resc"></canvas>
+    </details>
+  </div>
+  <div>
+    <div class="panel" id="p-lens">
+      <div class="ph"><h2>Peek: if we stopped here</h2><span class="lbl" id="lenssub"></span></div>
+      <p class="note" id="lensnote">The residual stream decoded straight into outputs (the logit lens). Watch the answer form as depth increases.</p>
+      <div class="bars" id="lens"></div>
+    </div>
+    <div class="panel" id="p-neuron">
+      <div class="ph"><h2 id="ntitle">Pinned neuron</h2><button id="unpin" hidden>Unpin</button></div>
+      <p class="note" id="nnote">Pin a neuron from the grid to follow it across the whole input.</p>
+      <div id="nbody"></div>
+    </div>
+  </div>
+</section>
+
+<footer class="wrap">
+  <details id="words"><summary>Words used on this page</summary><dl id="wordlist"></dl></details>
+  <p id="foot">Activations are computed by a plain NumPy forward pass over the published weights and stored in half precision for the browser. Runs live on your own text and images with the companion Python server.</p>
+</footer>
+<div id="tip"></div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

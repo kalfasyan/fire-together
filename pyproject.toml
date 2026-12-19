@@ -1,0 +1,53 @@
+[project]
+name = "neurolens"
+version = "0.1.0"
+description = "Watch real neuron activations flow through transformers, layer by layer, for text and images."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "fastapi>=0.110",
+    "huggingface-hub>=0.24",
+    "numpy>=1.26",
+    "pillow>=10",
+    "safetensors>=0.4",
+    # tokenizers 1.0 removed Tokenizer.encode/decode; stay on the 0.x API.
+    "tokenizers>=0.15,<1",
+    "uvicorn>=0.29",
+]
+
+[project.optional-dependencies]
+# Sample images for `neurolens build`.
+examples = ["scikit-image>=0.22"]
+
+[project.scripts]
+neurolens = "neurolens.cli:main"
+
+[dependency-groups]
+dev = ["httpx>=0.27", "pytest>=8", "ruff>=0.6"]
+# Numerical parity against Hugging Face transformers (needs network for weights).
+parity = ["torch>=2.2", "transformers>=4.40"]
+
+# The parity check runs on CPU; PyPI's Linux torch wheels pull in several GB of CUDA libraries.
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["parity: compares against transformers with real weights (needs torch + network)"]
+addopts = "-m 'not parity'"
