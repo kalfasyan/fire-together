@@ -89,3 +89,8 @@ checkpoint to `registry.py`.
 `Trace` already holds every intermediate. Planned extensions plug into the same page:
 gradients per neuron (backward pass) for training, checkpoints as the slider axis
 (Pythia ships 154), and base-vs-adapter diffs with the rank-r `B·A` factors for LoRA.
+
+## License
+
+[MIT](LICENSE) © 2026 Ioannis Kalfas. Use, change and share it freely, as long as you keep the copyright notice.
+The model weights are downloaded separately and have their own licenses; see each model card.
