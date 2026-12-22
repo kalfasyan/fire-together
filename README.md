@@ -7,6 +7,8 @@ strongly, follow one token or image patch, and pin any neuron to inspect it.
 The forward pass is about a hundred lines of NumPy (`core.py`), shared by text and vision models, so every
 number on screen is something students can read in the code.
 
+**[Try it in your browser](https://fire-together.vercel.app)**, on a phone or a computer, with nothing to install.
+
 ## Quick start
 
 ```bash
