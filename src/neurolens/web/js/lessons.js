@@ -30,7 +30,7 @@ export const STEPS = {
     ],
     wrap: c => [
       ['The question, answered', c.link ? `${q(c.esc(c.tokens[c.tok]))} knew nothing about the rest at first. Attention brought the clue: in layer ${c.link.l}, head ${c.link.h} sends it ${pct(c.link.v)} of its attention. (One strong link among many. It shows where a head looks, not the whole reason.)` : 'The last token knew nothing about the rest at first. Attention brought the clues to it.'],
-      [`One running total, ${2 * c.ex.dims.L} additions`, `This is the big idea. Nothing is replaced. Every step adds a little to the numbers of ${q(c.esc(c.tokens[c.tok]))}. The bars show the real size of each addition.`],
+      [`One running total, ${2 * c.ex.dims.L} additions`, `This is the big idea. Nothing is replaced. Every step adds something to the numbers of ${q(c.esc(c.tokens[c.tok]))}${lateSteps(c)}. The bars show the real size of each addition.`],
       ['You can now explain the whole route', 'Share, think, add, repeat. Try to answer the questions below in your own words, then open them to compare.'],
     ],
     embed: c => [
@@ -72,7 +72,7 @@ export const STEPS = {
     ],
     wrap: c => [
       ['The question, answered', `[CLS] started empty. Layer after layer, attention brought it information from the patches. The bright patches got the most attention in layer ${c.sharpest.l}. (This shows where the model looks, not the whole reason.)`],
-      [`One running total, ${2 * c.ex.dims.L} additions`, 'This is the big idea. Nothing is replaced. Every step adds a little to the numbers of [CLS]. The bars show the real size of each addition.'],
+      [`One running total, ${2 * c.ex.dims.L} additions`, `This is the big idea. Nothing is replaced. Every step adds something to the numbers of [CLS]${lateSteps(c)}. The bars show the real size of each addition.`],
       ['You can now explain the whole route', 'Share, think, add, repeat. Try to answer the questions below in your own words, then open them to compare.'],
     ],
     embed: c => [
@@ -108,6 +108,13 @@ export const STEPS = {
     ],
   },
 };
+// Said only when it is true: the three largest additions all fall in the last two layers.
+function lateSteps(c) {
+  const { L } = c.ex.dims, { attn_out: a, mlp_out: m } = c.ex.norms;
+  const adds = Array.from({ length: 2 * L }, (_, i) => (i % 2 ? m : a)[i >> 1][c.tok]);
+  const top = [...adds.keys()].sort((x, y) => adds[y] - adds[x]).slice(0, 3);
+  return L > 3 && top.every(i => i >= 2 * L - 4) ? ', and here the last few add the most' : '';
+}
 // One neuron, with a slider for how well the pattern matches.
 const NEURON = ['A neuron is a pattern check', 'It multiplies each number by its own learned number and adds everything up. A high total means “my pattern is here”. Then a bend lets high totals through and holds low ones near zero.', {
   knob: { label: 'How well does the pattern match?', min: -3, max: 3, step: 0.1, value: 1.5, say: v => (v > 0.5 ? 'A match: the neuron fires.' : v > -0.05 ? 'A weak match: hardly any output.' : 'No match: the output stays close to zero.') },
