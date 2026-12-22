@@ -88,7 +88,7 @@ To add a step, add a caption and a scene at the same position in both.
 
 A step can also have an `ask` (the student predicts before the picture plays) or a `knob` (a slider that redraws the
 picture). The introduction and conclusion are not steps of the model, so they live in `S.guide`, not on the depth
-slider. On a keyboard, ← and → move through the lesson; on a phone, swipe the picture.
+slider. Running all layers (`app.tour`) uses the short captions in `TOUR` and the speeds in `PACES`. On a keyboard, ← and → move through the lesson; on a phone, swipe the picture.
 
 The model itself has three views: the overview (`map.js`), 3D (`view3d.js`) and one layer up close
 (`blueprint.js`). On phones the overview and the close-up are drawn from top to bottom (`renderTall`). `about.js` holds each model's history, citations and links; add an entry there when you add a

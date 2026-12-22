@@ -235,6 +235,9 @@ a{color:var(--c2)}
 #ask .right::before{content:"✓ "}
 #ask .wrong{border-color:var(--c4)}
 #ask .wrong::before{content:"✕ "}
+#caption.touring #steptext{min-height:3.3em} /* Pause stays in place between parts */
+#pace{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+#pace>button{min-height:44px}
 #knob{display:grid;gap:2px}
 #knob label{font-weight:600}
 #knobrange{width:100%;height:44px;margin:0;accent-color:var(--c3);touch-action:pan-y}
@@ -278,6 +281,7 @@ summary{flex-wrap:nowrap}
   /* Back and Next stay under the thumb while the caption scrolls */
   #stepnav{position:sticky;bottom:0;flex-wrap:nowrap;margin-inline:-14px;padding:10px 14px max(10px,env(safe-area-inset-bottom));background:var(--panel);border-top:1px solid var(--line);z-index:2}
   #dots button{min-height:32px;width:28px}
+  #caption.touring #steptext{min-height:4.9em}
   #instory p{flex-basis:100%}
   .seg{width:100%}
   .seg button{flex:1 1 auto;min-height:44px;padding:0 8px}
