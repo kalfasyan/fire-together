@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160" role="img" aria-label="Fire Together: two connected neurons, both lit">
+  <rect width="160" height="160" rx="36" fill="#2b3354"/>
+  <path d="M52 104 24 82M52 104 28 132M52 104 70 136M108 54 88 24M108 54 134 28M108 54 136 78" fill="none" stroke="#8fc1c0" stroke-width="6" stroke-linecap="round"/>
+  <g fill="#8fc1c0"><circle cx="24" cy="82" r="6.5"/><circle cx="28" cy="132" r="6.5"/><circle cx="70" cy="136" r="6.5"/><circle cx="88" cy="24" r="6.5"/><circle cx="134" cy="28" r="6.5"/><circle cx="136" cy="78" r="6.5"/></g>
+  <path d="M52 104 108 54" stroke="#f3dfa2" stroke-width="10" stroke-linecap="round"/>
+  <g fill="#e39a84"><circle cx="52" cy="104" r="22"/><circle cx="108" cy="54" r="22"/></g>
+  <g fill="#fbeec9"><circle cx="52" cy="104" r="10.5"/><circle cx="108" cy="54" r="10.5"/></g>
+</svg>

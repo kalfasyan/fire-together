@@ -13,7 +13,7 @@ def client(text_model, vision_model, tmp_path):
 
 def test_serves_page(client):
     r = client.get("/")
-    assert r.status_code == 200 and "NeuroLens" in r.text
+    assert r.status_code == 200 and "Fire Together" in r.text
     assert client.get("/js/main.js").status_code == 200
 
 
