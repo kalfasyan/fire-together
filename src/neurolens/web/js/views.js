@@ -79,8 +79,9 @@ function drawPatches(c, app, n, outline) {
   x.fillStyle = cssVar('--bg');
   x.fillRect(0, 0, c.width, c.height);
   if (im) x.drawImage(im, 0, 0, c.width, c.height);
-  x.fillStyle = 'rgba(11,20,51,0.4)';
+  x.globalAlpha = 0.4; // dim the image so the overlay stands out
   x.fillRect(0, 0, c.width, c.height);
+  x.globalAlpha = 1;
   for (let p = 0; p < g * g; p++) {
     const u = n[p + 1];
     x.fillStyle = `rgba(${heat(u)},${(u * u * 0.75).toFixed(3)})`;

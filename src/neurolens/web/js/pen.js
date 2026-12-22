@@ -51,7 +51,7 @@ export class Pen {
     this.box(x - w / 2, y - h / 2, w, h, { fill: on ? C.now : C.cell, stroke: on ? C.now : color });
     this.text(s, x, y, { align: 'center', color: on ? C.bg : dim ? C.mut : C.ink, bold: on, max: w - 8 });
   }
-  // A vector as a row of cells, as many of its first numbers as fit: cyan negative, red positive.
+  // A vector as a row of cells, as many of its first numbers as fit: teal negative, coral positive.
   strip(v, x, y, w, h, { ref = 0, upto = 1 } = {}) {
     const n = Math.min(v.length, Math.floor(w / 11)), cw = w / n;
     ref ||= spread(v, n);
