@@ -2,7 +2,7 @@
 // keeps captions, idea boxes and expandable sections in step with it.
 
 import { layerOf, phaseOf } from './data.js';
-import { CHAPTERS, CHECKS, IDEAS, MISTAKES, MORE, NEXT, ONCE, RECAP, STEPS } from './lessons.js';
+import { CHAPTERS, CHECKS, IDEAS, MISTAKES, MORE, NEXT, ONCE, RECAP, STEPS, TOUR } from './lessons.js';
 import { Pen } from './pen.js';
 import { chapterStory, storyOfExample } from './story.js';
 import { SCENES } from './scenes.js';
@@ -82,6 +82,7 @@ function context(app, phase, l) {
     c.headName = h < 0 ? `The average of all ${ex.dims.H} heads` : `Head ${h}`;
   } else if (phase === 'mlp') {
     c.acts = ex.mlpRow(l, c.tok);
+    [c.peek, c.peekBefore] = [l + 1, l].map(i => (i ? name(ex.readout(i, c.tok)[0][0]) : ''));
     c.topNeurons = [...c.acts.keys()].sort((a, b) => c.acts[b] - c.acts[a]).slice(0, 4).map(i => ({ i, v: c.acts[i], words: dict ? dict.outputs(l, i, F).map(name) : [] }));
   } else {
     if (phase !== 'output') c.input = ex.residRow('res', 0, c.tok);
@@ -110,7 +111,7 @@ const bulb = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21
 // The prediction of a step, unless autoplay runs or it was already made for another layer or token.
 function pending(app, step, phase) {
   const ask = step[2]?.ask;
-  if (!ask || app.playing) return null;
+  if (!ask || app.tour) return null;
   const { S } = app, id = `${S.exId}-${phase}-${L.step}`, at = `${S.stage}-${S.tok}-${S.head}`, got = L.asked[id];
   if (got && got.at !== at) return null;
   return { ask, id, at, got };
@@ -123,13 +124,13 @@ export function renderLesson(app) {
   let play = false;
   if (key !== L.key) { // a different part of the model: choose where its lesson opens
     L.key = key;
-    L.step = L.end ? steps.length - 1 : L.met.has(kind) || (app.playing && phase !== 'output') ? PAYOFF[phase] : 0;
+    L.step = L.end ? steps.length - 1 : L.met.has(kind) || app.tour ? PAYOFF[phase] : 0;
     L.knob = undefined;
     play = true;
   }
   L.end = false;
-  if (!app.playing) L.met.add(kind);
-  L.step = Math.min(L.step, steps.length - 1);
+  if (!app.tour) L.met.add(kind);
+  L.step = app.tour ? PAYOFF[phase] : Math.min(L.step, steps.length - 1);
   c.knob = L.knob;
   L.c = c; L.phase = phase;
 
@@ -141,29 +142,34 @@ export function renderLesson(app) {
   if (S.guide) { $('heretitle').textContent = phase === 'intro' ? 'Introduction' : 'Conclusion'; $('inside').innerHTML = ''; }
 
   const step = steps[L.step], last = L.step === steps.length - 1, wait = pending(app, step, phase), open = wait && !wait.got;
-  const [title, text] = open && step[2].before ? step[2].before : step;
+  const [title, text] = app.tour ? (TOUR[phase]?.(c) ?? step) : open && step[2].before ? step[2].before : step;
   const onward = { intro: 'Next: numbers', embed: 'Next: attention', attn: 'Next: neurons', mlp: l === layers - 1 ? 'Next: the answer' : l === 0 ? `Run the other ${layers - 1} layers` : `Next: layer ${l + 1}`, output: 'Next: conclusion', wrap: 'Start again' }[phase];
   L.hold = open;
-  $('stepno').textContent = `${CHAPTERS[now].name} · step ${L.step + 1} of ${steps.length}`;
+  $('stepno').textContent = app.tour ? `Running the layers · part ${S.stage + 1} of ${2 * layers + 2}${app.playing ? '' : ' · paused'}` : `${CHAPTERS[now].name} · step ${L.step + 1} of ${steps.length}`;
   $('steptitle').textContent = title;
   $('steptext').innerHTML = text;
   $('scene').setAttribute('aria-label', `${title}. Animated picture.`);
   renderAsk(app, wait);
-  renderKnob(step[2]?.knob);
+  renderKnob(app.tour ? null : step[2]?.knob);
+  renderPace(app);
   $('dots').innerHTML = steps.map((s, i) => `<button data-i="${i}" aria-label="Step ${i + 1}" aria-pressed="${i === L.step}"></button>`).join('');
   $('dots').querySelectorAll('button').forEach(b => { b.onclick = () => go(app, +b.dataset.i); });
-  $('stepnext').textContent = open ? 'Show me' : last ? onward : 'Next';
-  $('stepback').disabled = L.step === 0 && phase === 'intro';
+  $('dots').hidden = app.tour;
+  $('caption').classList.toggle('touring', app.tour);
+  $('stepnext').textContent = app.tour ? (app.playing ? 'Pause' : 'Continue') : open ? 'Show me' : last ? onward : 'Next';
+  $('stepback').disabled = app.tour ? S.stage === 0 : L.step === 0 && phase === 'intro';
   $('stepnext').onclick = () => {
+    if (app.tour) return app.toggle();
     if (open) answer(app, wait, -1);
     else if (!last) go(app, L.step + 1);
     else if (phase === 'intro') app.jump(0);
     else if (phase === 'output') app.guide('wrap');
     else if (phase === 'wrap') { L.met.clear(); L.asked = {}; L.guesses = {}; openChapter(app, 'intro'); }
-    else if (phase === 'mlp' && l === 0 && layers > 1) app.play(true);
+    else if (phase === 'mlp' && l === 0 && layers > 1) app.play(true, true);
     else app.jump(S.stage + 1);
   };
   $('stepback').onclick = () => {
+    if (app.tour) return app.nudge(-1);
     if (L.step) return go(app, L.step - 1);
     L.end = true; // arrive at the end of the part before
     if (phase === 'embed') app.guide('intro'); else if (phase === 'wrap') app.jump(S.stage); else app.jump(S.stage - 1);
@@ -229,6 +235,15 @@ function answer(app, { ask, id, at }, pick) {
   run(app);
 }
 
+// Speed of a run, and a way out of it into the steps of the layer on screen.
+function renderPace(app) {
+  $('pace').hidden = !app.tour;
+  if (!app.tour) return;
+  $('pace').innerHTML = `<div class="seg" role="group" aria-label="Speed">${['Slow', 'Normal', 'Fast'].map(p => `<button data-pace="${p}" aria-pressed="${p === app.pace}">${p}</button>`).join('')}</div>${app.playing ? '' : '<button data-steps>See the steps of this part</button>'}`;
+  $('pace').querySelectorAll('[data-pace]').forEach(b => { b.onclick = () => app.setPace(b.dataset.pace); });
+  $('pace').querySelector('[data-steps]')?.addEventListener('click', () => { L.key = ''; L.met.delete(`${app.ex.kind}-${phaseNow(app)}`); app.jump(app.S.stage); });
+}
+
 function renderKnob(k) {
   $('knob').hidden = !k;
   if (!k) return;
@@ -254,7 +269,7 @@ function run(app) {
   if (L.hold) return hold(app);
   cancelAnimationFrame(L.raf);
   if (reduceMotion.matches) { L.t = 1; draw(app); return; }
-  const t0 = performance.now(), length = app.playing && phaseNow(app) !== 'output' ? 500 : DURATION;
+  const t0 = performance.now(), length = app.tour && app.pace === 'Fast' ? DURATION / 2 : DURATION;
   const frame = now => {
     L.t = Math.max(0, Math.min(1, (now - t0) / length));
     draw(app);
@@ -264,8 +279,11 @@ function run(app) {
   L.raf = requestAnimationFrame(frame);
 }
 
+// One step back or ahead; during a run, one part.
+export function move(app, by) { app.tour ? app.nudge(by) : $(by > 0 ? 'stepnext' : 'stepback').click(); }
+
 // Swipe the picture to move between steps.
-export function bindLesson() {
+export function bindLesson(app) {
   const c = $('scene');
   let from = null;
   c.onpointerdown = e => { from = e.pointerType === 'mouse' ? null : [e.clientX, e.clientY]; };
@@ -274,6 +292,6 @@ export function bindLesson() {
     if (!from) return;
     const dx = e.clientX - from[0], dy = e.clientY - from[1];
     from = null;
-    if (Math.abs(dx) > 45 && Math.abs(dx) > 2 * Math.abs(dy)) $(dx < 0 ? 'stepnext' : 'stepback').click();
+    if (Math.abs(dx) > 45 && Math.abs(dx) > 2 * Math.abs(dy)) move(app, dx < 0 ? 1 : -1);
   };
 }

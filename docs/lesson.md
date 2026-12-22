@@ -20,6 +20,11 @@ Add a caption in `lessons.js` and a scene in `scenes.js`, at the same position i
 
 The introduction and conclusion are not steps of the model, so they live in `S.guide`, not on the depth slider.
 
+## Running all layers
+
+The lesson can also run through every layer by itself (`app.tour` in `main.js`), with Slow, Fast, Pause and Continue. It
+uses the short captions in `TOUR` and the speeds in `PACES`.
+
 ## Moving around
 
 On a keyboard, ← and → move through the lesson. On a phone, swipe the picture.
