@@ -1,23 +1,23 @@
 // State, wiring and loading. Rendering lives in views.js.
 
-import { Example, NeuronDictionary, fetchJSON, layerOf, stageLabel } from './data.js';
-import { NeuronGrid, cellAt } from './grid.js';
+import { Example, NeuronDictionary, fetchJSON, layerOf, phaseOf, stageLabel } from './data.js';
+import { NeuronGrid, cellAt, touchedNeuron } from './grid.js';
 import { renderAbout } from './about.js';
 import { bindBlueprint, renderBlueprint } from './blueprint.js';
-import { renderLesson } from './lesson.js';
+import { bindLesson, renderLesson, toLesson } from './lesson.js';
 import { moveMap, renderMap } from './map.js';
-import { renderStory } from './story.js';
 import { bindTerms } from './terms.js';
 import { bind3d, render3d } from './view3d.js';
 import * as V from './views.js';
 
 const { $, esc } = V;
+new MutationObserver(() => $('status').classList.toggle('ready', !!app.status && $('status').textContent === app.status)).observe($('status'), { childList: true });
 const progress = label => (got, total) => {
   $('status').textContent = `Loading ${label}: ${(got / 1e6).toFixed(1)} MB${total ? ` of ${(total / 1e6).toFixed(1)} MB` : ''}`;
 };
 
 const app = {
-  S: { mode: 'text', exId: null, stage: 0, tok: 0, pinned: null, thr: 0.5, colorBy: 'activity', head: -1, view: 'flat' },
+  S: { mode: 'text', exId: null, stage: 0, tok: 0, pinned: null, thr: 0.5, colorBy: 'activity', head: -1, view: 'flat', guide: 'intro' },
   ex: null,
   dict: null,
   grid: new NeuronGrid($('mlpc')),
@@ -27,7 +27,10 @@ const app = {
   status: '',
   playing: false,
   play(on) { setPlaying(on); },
-  jump(s) { setPlaying(false); this.setStage(s); }, // a move by the student stops autoplay
+  jump(s) { setPlaying(false); S.guide = null; this.setStage(s); }, // a move by the student stops autoplay
+  open(s) { this.jump(s); toLesson(); }, // a part tapped in the model diagram
+  guide(g) { setPlaying(false); S.guide = g; this.setStage(g === 'intro' ? 0 : lastStage()); }, // introduction or conclusion
+  mode(m) { setMode(m); },
   select(t) { this.S.tok = t; this.redraw(); },
   pin(l, f) { this.S.pinned = { l, f }; this.S.colorBy = 'neuron'; this.redraw(false); },
   setStage(s, animate = true) {
@@ -38,7 +41,8 @@ const app = {
     moveMap(this);
     showView(this, animate);
     renderLesson(this);
-    V.renderLayer(this, animate); V.renderLens(this); V.renderAttention(this); V.renderInput(this); V.renderNeuron(this);
+    V.renderInput(this);
+    if ($('explore').open) { V.renderLayer(this, animate); V.renderLens(this); V.renderAttention(this); V.renderNeuron(this); }
     for (const k of ['activity', 'attention', 'neuron']) $(`cb-${k}`).setAttribute('aria-pressed', S.colorBy === k);
     window.claude?.hot?.snapshot?.(() => ({ ...S }));
   },
@@ -55,12 +59,14 @@ function showView(a, animate) {
   }
   if (a.S.view === 'solid') render3d(a, animate);
   else if (a.S.view === 'blue') renderBlueprint(a);
-  else $('viewnote').textContent = 'Your input enters on the left. Each block reads from the line and adds its result back (+). Tap any part to open it. *The model answers only at the Output; the words under each layer are our peek at unfinished numbers.';
+  else $('viewnote').textContent = `Your input enters ${$('mapbox').clientWidth < 600 ? 'at the top' : 'on the left'}. Each block reads from the line and adds its result back (+). Tap any part to open it. *The model answers only at the Output; the words under each layer are our peek at unfinished numbers.`;
 }
 for (const v of Object.keys(VIEWS)) $(`v-${v}`).onclick = () => { S.view = v; app.redraw(false); };
 bind3d(app);
 bindBlueprint(app);
 bindTerms();
+bindLesson();
+if (matchMedia('(max-width:700px)').matches) $('explore').open = false; // long, optional and best opened on purpose
 
 // ------------------------------------------------------------------ controls
 const lastStage = () => 2 * app.ex.dims.L + 1;
@@ -70,6 +76,7 @@ function setPlaying(on) {
   app.playing = on;
   $('play').textContent = on ? 'Pause' : 'Play';
   if (!on) return;
+  S.guide = null;
   if (S.stage >= lastStage()) app.setStage(0);
   timer = setInterval(() => (S.stage >= lastStage() ? setPlaying(false) : app.setStage(S.stage + 1)), 600);
 }
@@ -81,18 +88,18 @@ $('thr').oninput = e => { S.thr = +e.target.value; $('thrv').textContent = S.thr
 $('unpin').onclick = () => { S.pinned = null; if (S.colorBy === 'neuron') S.colorBy = 'activity'; app.redraw(false); };
 for (const k of ['activity', 'attention', 'neuron']) {
   $(`cb-${k}`).onclick = () => {
-    if (k === 'neuron' && !S.pinned) return $('p-neuron').scrollIntoView({ block: 'center' });
+    if (k === 'neuron' && !S.pinned) { $('explore').open = true; if (app.ex && phaseOf(S.stage, app.ex.dims.L) !== 'mlp') app.jump(2 * layerOf(S.stage, app.ex.dims.L) + 2); return requestAnimationFrame(() => $('p-mlp').scrollIntoView({ block: 'center' })); }
     S.colorBy = k; app.redraw(false);
   };
 }
 addEventListener('keydown', e => {
   const a = document.activeElement;
-  if (!app.ex || a?.matches('input, textarea')) return;
-  if (e.key === 'ArrowRight') $('next').click();
-  if (e.key === 'ArrowLeft') $('prev').click();
+  if (!app.ex || e.altKey || e.ctrlKey || e.metaKey || a?.matches('input, textarea')) return;
+  if (e.key === 'ArrowRight') $('stepnext').click();
+  if (e.key === 'ArrowLeft') $('stepback').click();
 });
 
-$('mlpc').onclick = e => { const i = cellAt(e.currentTarget, e); if (i >= 0) app.pin(layerOf(S.stage, app.ex.dims.L), i); };
+$('mlpc').onclick = e => { const i = e.pointerType === 'mouse' ? cellAt(e.currentTarget, e) : touchedNeuron(e.currentTarget, e, app.ex.mlpRow(layerOf(S.stage, app.ex.dims.L), S.tok)); if (i >= 0) app.pin(layerOf(S.stage, app.ex.dims.L), i); };
 $('mlpc').onpointermove = e => { const i = cellAt(e.currentTarget, e); i < 0 ? V.hideTip() : V.showTip(e, V.neuronTip(app, i)); };
 $('resc').onpointermove = e => {
   const c = e.currentTarget, i = cellAt(c, e);
@@ -130,40 +137,42 @@ function show(ex) {
   $('status').textContent = app.status = `${ex.title} · ${L} layers · ${F.toLocaleString()} MLP neurons and ${H} attention heads per layer · ${T} tokens`;
   app.redraw(false);
   renderAbout(app);
-  renderStory(app);
   dictionary(ex.model);
 }
 
-async function open(id) {
+// The page keeps showing the old example, untouched, until the new one has arrived. The last choice wins.
+async function open(id, fresh = true) {
   const e = app.index.examples.find(x => x.id === id);
   if (!e) return;
-  S.exId = id;
+  app.wanted = id;
   renderExamples();
   let ex = app.cache.get(id);
   if (!ex) {
     try { ex = new Example(await fetchJSON(e.file, progress(e.label))); }
-    catch (err) { $('status').textContent = `Could not load ${e.label}: ${err.message}`; return; }
+    catch (err) { if (app.wanted === id) $('status').textContent = `Could not load ${e.label}: ${err.message}`; return; }
     app.cache.set(id, ex);
   }
+  if (app.wanted !== id) return;
+  if (fresh) reset();
+  S.exId = id;
   show(ex);
 }
 
 function renderExamples() {
   const list = app.index.examples.filter(e => e.kind === S.mode);
-  $('examples').innerHTML = list.map(e => `<button data-id="${esc(e.id)}" aria-pressed="${e.id === S.exId}">${esc(e.label)}</button>`).join('');
-  $('examples').querySelectorAll('button').forEach(b => { b.onclick = () => { reset(); open(b.dataset.id); }; });
+  $('examples').innerHTML = list.map(e => `<button data-id="${esc(e.id)}" aria-pressed="${e.id === app.wanted}">${esc(e.label)}</button>`).join('');
+  $('examples').querySelectorAll('button').forEach(b => { b.onclick = () => open(b.dataset.id); });
   return list;
 }
 
-function reset() { Object.assign(S, { tok: S.mode === 'text' ? 1e9 : 0, pinned: null, head: -1, stage: 0, colorBy: 'activity' }); }
+function reset() { Object.assign(S, { tok: S.mode === 'text' ? 1e9 : 0, pinned: null, head: -1, stage: 0, guide: 'intro', colorBy: 'activity' }); }
 
 function setMode(mode, keep = false) {
   S.mode = mode;
   for (const m of ['text', 'vision']) $(`m-${m}`).setAttribute('aria-pressed', m === mode);
   for (const el of document.querySelectorAll('[data-mode]')) el.hidden = el.dataset.mode !== mode;
-  if (!keep) reset();
   const list = renderExamples(), target = keep && list.some(e => e.id === S.exId) ? S.exId : list[0]?.id;
-  if (target) open(target);
+  if (target) open(target, !keep);
   else $('status').textContent = 'No bundled examples for this model. Run it on your own input above.';
 }
 $('m-text').onclick = () => setMode('text');
@@ -177,7 +186,7 @@ async function runLive(path, body, type, label) {
     const id = `live-${Date.now()}`;
     app.index.examples.push({ id, kind: ex.kind, label });
     app.cache.set(id, ex);
-    S.exId = id; renderExamples(); reset(); show(ex);
+    app.wanted = id; renderExamples(); reset(); S.exId = id; show(ex);
   } catch (err) { $('status').textContent = `Live run failed: ${err.message}`; }
 }
 $('live').onsubmit = e => {

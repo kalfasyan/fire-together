@@ -8,7 +8,7 @@ import { layerOf, phaseOf } from './data.js';
 import { C, Pen, css, lerp } from './pen.js';
 import { $, image, normalise, short, shown } from './views.js';
 
-const view = { yaw: -0.98, pitch: 0.26, focus: 0, raf: 0, plates: [] };
+const view = { yaw: -0.98, pitch: 0.26, focus: 0, raf: 0, plates: [], placed: false };
 const GAP = 0.45, AHEAD = 5, BEHIND = 4; // room per block, and extra before and after the selected plate
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const step = v => Math.max(0, Math.min(1, v));
@@ -28,6 +28,7 @@ export function render3d(app, animate) {
 
 function draw(app) {
   const { ex, S } = app, { L, T } = ex.dims, text = ex.kind === 'text', last = 2 * L + 1, p = new Pen($('solid')), now = S.stage, phase = phaseOf(now, L);
+  if (!view.placed) { view.placed = true; if (p.narrow) Object.assign(view, { yaw: -0.8, pitch: 0.85 }); } // a phone is taller: look down along the layers
   const g = ex.grid, size = text ? Math.min(12, Math.max(5, T * 0.8)) : 9, cell = text ? size / T : size / g, half = size / 2, high = text ? Math.max(1.6, Math.min(2.4, cell * 1.6)) / 2 : half;
   const X = s => GAP * s + AHEAD * step(s - view.focus + 1) + BEHIND * step(s - view.focus);
   // Centre of token k in its plate: text tokens stand side by side, patches form the image, [CLS] sits above it.
@@ -39,7 +40,7 @@ function draw(app) {
   const top = text ? high + 1.4 : half + 1.7, corners = [];
   for (const x of [0, X(last)]) for (const y of [-high - 0.9, top]) for (const z of [-half, half]) corners.push(raw([x, y, z]));
   const xs = corners.map(c => c[0]), ys = corners.map(c => c[1]), x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0, h = Math.max(...ys) - y0;
-  const padL = text ? 58 : 14, padR = 114, k = Math.min((p.W - padL - padR) / w, (p.H - 46) / h), ox = padL + (p.W - padL - padR - w * k) / 2, oy = 20 + (p.H - 46 - h * k) / 2;
+  const padL = p.narrow ? 12 : text ? 58 : 14, padR = p.narrow ? 40 : 114, k = Math.min((p.W - padL - padR) / w, (p.H - 46) / h), ox = padL + (p.W - padL - padR - w * k) / 2, oy = 20 + (p.H - 46 - h * k) / 2;
   const at2 = q => { const [a, b] = raw(q); return [ox + (a - x0) * k, oy + (b - y0) * k]; };
   const quad = (x, y, z, hy, hz) => [at2([x, y + hy, z + hz]), at2([x, y + hy, z - hz]), at2([x, y - hy, z - hz]), at2([x, y - hy, z + hz])];
   const trace = q => { p.x.beginPath(); q.forEach(c => p.x.lineTo(...c)); p.x.closePath(); };
@@ -57,8 +58,8 @@ function draw(app) {
     view.plates.unshift({ s, q: frame });
     if (kind === 'output') {
       const [y, z] = at(text ? S.tok : 0), c = at2([x, y, z]), word = ex.readout(L, text ? S.tok : 0)[0][0];
-      labels.push(() => p.chip(text ? shown(word).trim() || '␣' : short(word), c[0] + 54, c[1], 104, { on: s === now, h: 30 }));
-      view.plates[0].q = [[c[0], c[1] - 18], [c[0] + 106, c[1] - 18], [c[0] + 106, c[1] + 18], [c[0], c[1] + 18]];
+      labels.push(() => p.chip(text ? shown(word).trim() || '␣' : short(word), Math.min(c[0] + 54, p.W - 54), c[1], 104, { on: s === now, h: 30 }));
+      view.plates[0].q = [[-52, -18], [52, -18], [52, 18], [-52, 18]].map(([a, b]) => [Math.min(c[0] + 54, p.W - 54) + a, c[1] + b]);
     } else if (kind === 'embed' && !text) {
       const im = image(app);
       if (im) p.fade(on ? 1 : 0.75, () => { // the input image, sheared onto its plate
@@ -78,7 +79,7 @@ function draw(app) {
     if (open) { // under the plate's lowest corner: attention to the left of it, neurons to the right
       const c = at2([x, -high, half]), attn = kind === 'attn';
       labels.push(() => p.text(`Layer ${l} ${attn ? 'attention' : 'neurons'}`, Math.max(attn ? 104 : 4, c[0] + (attn ? 12 : 0)), c[1] + 14, { size: 13, align: attn ? 'right' : 'left', bold: on, color: on ? C.now : C.ink }));
-    } else if (kind === 'attn' && (l % 4 === 0 || l === L - 1)) {
+    } else if (kind === 'attn' && (l === 0 || (!p.narrow && (l === L - 1 || l % 4 === 0)))) {
       const c = at2([x + 0.5, -high - 0.55, -half]);
       labels.push(() => p.text(`L${l}`, ...c, { size: 12, align: 'center', color: C.mut }));
     }

@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b1433">
 <title>NeuroLens activation scope</title>
 <meta name="claude:search" content="An interactive scope that shows real neuron activations inside a transformer, layer by layer, for text (GPT-2) and images (a vision transformer). Scrub a slider or press play to watch information flow through attention and MLP blocks, see which neurons fire and how strongly, and click any neuron to inspect it. Colour-coded neuron grids on a deep navy field, like a weather map of a neural network.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -16,7 +17,7 @@
   <div class="top">
     <div>
       <h1>NeuroLens</h1>
-      <p>See how a transformer turns words or pictures into an answer. Every number here comes from a real model working on the input you choose.</p>
+      <p>See how a transformer turns words or pictures into an answer. <span class="extra">Every number here comes from a real model working on the input you choose.</span></p>
     </div>
     <div class="modes" role="group" aria-label="Model">
       <button id="m-text" aria-pressed="true">Text · GPT-2 small</button>
@@ -33,7 +34,24 @@
   <p class="note" id="status">Loading…</p>
 </header>
 
-<section id="story" class="wrap" aria-label="The task"></section>
+<section id="lesson" class="wrap" aria-label="Guided lesson">
+  <nav id="chapters" aria-label="Chapters"></nav>
+  <div id="rail" aria-hidden="true"></div>
+  <div id="here"><h2 id="heretitle"></h2><div id="inside"></div></div>
+  <div id="stagebox">
+    <canvas id="scene" role="img"></canvas>
+    <div id="caption">
+      <span class="lbl" id="stepno"></span>
+      <div aria-live="polite"><h2 id="steptitle"></h2><p id="steptext"></p></div>
+      <div id="ask" aria-live="polite" hidden></div>
+      <div id="knob" hidden><label for="knobrange" id="knoblabel"></label><input type="range" id="knobrange"><p id="knobsay" aria-live="polite"></p></div>
+      <div id="dots"></div>
+      <div class="row" id="stepnav"><button id="stepback">Back</button><button id="replay">Replay</button><button id="stepnext">Next</button></div>
+    </div>
+  </div>
+  <div id="instory"></div>
+  <div id="beyond"></div>
+</section>
 
 <section id="scope" class="wrap">
   <div class="row" style="justify-content:space-between;margin-bottom:8px">
@@ -75,26 +93,11 @@
   </div>
 </section>
 
-<section id="lesson" class="wrap" aria-label="Guided lesson">
-  <nav id="chapters" aria-label="Chapters"></nav>
-  <div id="here"><h2 id="heretitle"></h2><div id="inside"></div></div>
-  <div id="stagebox">
-    <canvas id="scene" role="img"></canvas>
-    <div id="caption">
-      <span class="lbl" id="stepno"></span>
-      <div aria-live="polite"><h2 id="steptitle"></h2><p id="steptext"></p></div>
-      <div id="dots"></div>
-      <div class="row"><button id="stepback">Back</button><button id="replay">Replay</button><button id="stepnext">Next</button></div>
-    </div>
-  </div>
-  <div id="instory"></div>
-  <div id="beyond"></div>
-</section>
-
 <section id="about" class="wrap" hidden></section>
 
-<div class="wrap explore"><h2>Explore the real numbers</h2><p class="note">The same step, with every value. Nothing here is needed to follow the lesson.</p></div>
-<section id="main" class="wrap">
+<details id="explore" class="wrap" data-redraw open>
+<summary><h2>Explore the real numbers</h2><span class="note">The same step, with every value. Not needed to follow the lesson.</span></summary>
+<section id="main">
   <div>
     <div class="panel" id="p-attn">
       <div class="ph"><h2 id="attntitle">Attention</h2><span class="lbl" id="attnsub"></span></div>
@@ -134,6 +137,7 @@
     </div>
   </div>
 </section>
+</details>
 
 <footer class="wrap">
   <details id="words"><summary>Words used on this page</summary><dl id="wordlist"></dl></details>

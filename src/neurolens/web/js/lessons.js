@@ -8,15 +8,31 @@ const q = s => `<b class="tk">${s}</b>`;
 const pct = v => `${(v * 100).toFixed(v < 0.1 ? 1 : 0)}%`;
 
 export const CHAPTERS = [
+  { phase: 'intro', name: 'The question' },
   { phase: 'embed', name: 'Input becomes numbers' },
   { phase: 'attn', name: 'Attention shares information' },
   { phase: 'mlp', name: 'Neurons react' },
   { phase: 'output', name: 'The answer comes out' },
+  { phase: 'wrap', name: 'Putting it together' },
 ];
 
-// Each step: [takeaway, caption]. Same order as SCENES.
+// Each step: [takeaway, caption, extras]. Same order as SCENES.
+// extras.ask: a prediction the student makes before the picture plays ({ q, a, ok, why }; ok -1 = no right answer).
+// extras.before: the takeaway and caption shown until then, so the text does not give the answer away.
+// extras.knob: a slider that redraws the picture ({ label, min, max, step, value, say }).
 export const STEPS = {
   text: {
+    intro: c => [
+      ['What comes next?', 'You finish sentences like this all day, and so does the keyboard on your phone. Read it and pick the word you would write.', guess(c, 'Which one would you write?')],
+      ['The model gives every word a chance', `${mine(c)}It never says only one word. It spreads 100% over all ${n(c.ex.dims.V)} tokens it knows.`],
+      ['But it answers from one spot', c.puzzle ?? `The model predicts from the numbers of the last token, ${q(c.esc(c.tokens[c.tok]))}. Whatever it needs from the rest of the text must first travel there.`],
+      ['The route we will follow', `First the input becomes numbers. Then ${c.ex.dims.L} layers repeat two moves: tokens share, then each one thinks alone. At the end, one answer.`],
+    ],
+    wrap: c => [
+      ['The question, answered', c.link ? `${q(c.esc(c.tokens[c.tok]))} knew nothing about the rest at first. Attention brought the clue: in layer ${c.link.l}, head ${c.link.h} sends it ${pct(c.link.v)} of its attention. (One strong link among many. It shows where a head looks, not the whole reason.)` : 'The last token knew nothing about the rest at first. Attention brought the clues to it.'],
+      [`One running total, ${2 * c.ex.dims.L} additions`, `This is the big idea. Nothing is replaced. Every step adds a little to the numbers of ${q(c.esc(c.tokens[c.tok]))}. The bars show the real size of each addition.`],
+      ['You can now explain the whole route', 'Share, think, add, repeat. Try to answer the questions below in your own words, then open them to compare.'],
+    ],
     embed: c => [
       ['The text is cut into tokens', `A ${term('token')} is a word or a piece of a word. The model reads tokens, not letters.`],
       ['Every token has a number', `The model knows a fixed list of ${n(c.ex.dims.V)} tokens. Each one is replaced by its place in that list.`],
@@ -26,14 +42,17 @@ export const STEPS = {
     attn: c => [
       c.l ? [`Layer ${c.l} asks again`, `${q(c.esc(c.tokens[c.tok]))} already carries what earlier layers collected. Now it can ask a sharper question.`] : ['Each token starts out alone', `At this point ${q(c.esc(c.tokens[c.tok]))} must find out what the rest of the text says. ${term('attention', 'Attention')} is the only place where tokens can talk.`],
       ['Each token plays three roles', `The layer turns each token into three shorter lists. The ${term('query')}: what am I looking for? The ${term('key')}: what can I be found by? The ${term('value')}: what do I hand over?`],
-      ['A query is compared with every key', `Like a search: your question is checked against the label of every folder. A close match gives a high ${term('score')}. Later tokens are not searched, because the model must guess them.`],
-      ['Good matches get a bigger share', `${term('softmax', 'Softmax')} turns the scores into percentages that add up to 100%. ${c.best === c.tok ? `Here ${q(c.esc(c.tokens[c.tok]))} looks mostly at itself` : `Here ${q(c.esc(c.tokens[c.best]))} gets the most`}: ${pct(c.weights[c.best])}.${c.averaged ? ' This picture averages all heads; the last step showed one.' : ''}`],
+      ['A query is compared with every key', `Like a search: your question is checked against the label of every folder. A close match gives a high ${term('score')}. Later tokens are not searched, because the model must guess them.`, whoWins(c)],
+      ['Good matches get a bigger share', `${term('softmax', 'Softmax')} turns the scores into percentages that add up to 100%. ${c.best === c.tok ? `In the model, ${q(c.esc(c.tokens[c.tok]))} looks mostly at itself` : `In the model, ${q(c.esc(c.tokens[c.best]))} gets the most`}: ${pct(c.weights[c.best])}. Drag the slider to make the choice softer or stricter.`, {
+        knob: { label: 'How strict is the choice?', min: 0, max: 3, step: 0.25, value: 1, say: v => (v === 0 ? 'Scores are ignored: everyone gets the same share.' : v === 1 ? 'What the model really does.' : v < 1 ? 'Softer: weak matches still get a share.' : 'Stricter: the best match takes almost everything.') },
+      }],
       ['Information flows along the lines', `Each token hands over its ${term('value')}. A thick line lets more of it through. The query and key only decided how much.`],
       ['The result is added, not swapped', 'The token keeps what it already knew. Attention adds the new information to it, number by number.'],
     ],
     mlp: c => [
       ['Now each token works on its own', `The numbers of ${q(c.esc(c.tokens[c.tok]))} go to ${n(c.ex.dims.F)} ${term('neuron', 'neurons')}. Each neuron checks for one pattern in them.`],
-      ['Most neurons stay quiet', 'Dark squares did not find their pattern. Bright squares did: we say they fire.'],
+      NEURON,
+      ['Most neurons stay quiet', 'Dark squares did not find their pattern. Bright squares did: we say they fire.', howMany(c)],
       ['A firing neuron pushes toward certain words', 'Each neuron has its own fixed push. The harder it fires, the stronger the push. Some lists look meaningful, many look random.'],
       ['All pushes are added to the token', l0(c)],
     ],
@@ -45,6 +64,17 @@ export const STEPS = {
     ],
   },
   vision: {
+    intro: c => [
+      ['What is in this picture?', 'You see it at once. The model has to choose one name from a fixed list. Pick the one you would choose.', guess(c, 'Which name fits best?')],
+      ['The model gives every name a chance', `${mine(c)}It never says only one name. It spreads 100% over all ${n(c.ex.dims.V)} names it knows.`],
+      ['But it answers from one empty spot', `The answer is read from one extra token, ${term('cls', '[CLS]')}. At the start it holds nothing about the image. Everything it needs must travel there from the patches.`],
+      ['The route we will follow', `First the image becomes numbers. Then ${c.ex.dims.L} layers repeat two moves: patches share, then each one thinks alone. At the end, one answer.`],
+    ],
+    wrap: c => [
+      ['The question, answered', `[CLS] started empty. Layer after layer, attention brought it information from the patches. The bright patches got the most attention in layer ${c.sharpest.l}. (This shows where the model looks, not the whole reason.)`],
+      [`One running total, ${2 * c.ex.dims.L} additions`, 'This is the big idea. Nothing is replaced. Every step adds a little to the numbers of [CLS]. The bars show the real size of each addition.'],
+      ['You can now explain the whole route', 'Share, think, add, repeat. Try to answer the questions below in your own words, then open them to compare.'],
+    ],
     embed: c => [
       ['The image is cut into patches', `The model does not see a picture. It sees ${c.g * c.g} small squares, and treats each one like a word in a sentence.`],
       [`One patch is ${c.P} × ${c.P} pixels`, 'Up close, a patch is a small grid of coloured dots. On its own it is hard to recognise.'],
@@ -57,13 +87,16 @@ export const STEPS = {
       c.l ? [`Layer ${c.l} asks again`, `${c.who} already carries what earlier layers collected. Now it can ask a sharper question.`] : ['Each patch starts out alone', `${c.tok ? 'The yellow patch knows' : '[CLS] is an extra token that collects the answer. It knows'} nothing about the rest of the image yet. ${term('attention', 'Attention')} is the only place where patches can talk.`],
       ['Each token plays three roles', `The layer turns each token into three shorter lists. The ${term('query')}: what am I looking for? The ${term('key')}: what can I be found by? The ${term('value')}: what do I hand over?`],
       ['A query is compared with every key', `Like a search: the question of ${c.tok ? 'our patch' : '[CLS]'} is checked against the label of every patch. A close match gives a high ${term('score')}.`],
-      ['Good matches get a bigger share', `${term('softmax', 'Softmax')} turns the scores into percentages that add up to 100%. ${spreadOut(c)}`],
+      ['Good matches get a bigger share', `${term('softmax', 'Softmax')} turns the scores into percentages that add up to 100%. ${spreadOut(c)} Drag the slider to see where the same token looks in other layers.`, {
+        knob: { label: 'Layer', min: 0, max: c.ex.dims.L - 1, step: 1, value: c.l, say: v => { const w = c.ex.attnRow(v, c.head, c.tok); let b = 0; for (let k = 1; k < w.length; k++) b = Math.max(b, w[k]); return `Layer ${v}: the top patch gets ${pct(b)}.`; } },
+      }],
       ['Information flows along the lines', `Each patch hands over its ${term('value')}. A thick line lets more of it through. The query and key only decided how much.`],
       ['The result is added, not swapped', 'The token keeps what it already knew. Attention adds the new information to it, number by number.'],
     ],
     mlp: c => [
       ['Now each token works on its own', `The numbers of ${c.who} go to ${n(c.ex.dims.F)} neurons. Each neuron checks for one pattern in them.`],
-      ['Most neurons stay quiet', 'Dark squares did not find their pattern. Bright squares did: we say they fire.'],
+      NEURON,
+      ['Most neurons stay quiet', 'Dark squares did not find their pattern. Bright squares did: we say they fire.', howMany(c)],
       ['A firing neuron pushes toward certain classes', 'Each neuron has its own fixed push. The harder it fires, the stronger the push. Some lists look meaningful, many look random.'],
       ['All pushes are added to the token', l0(c)],
     ],
@@ -75,11 +108,41 @@ export const STEPS = {
     ],
   },
 };
+// One neuron, with a slider for how well the pattern matches.
+const NEURON = ['A neuron is a pattern check', 'It multiplies each number by its own learned number and adds everything up. A high total means “my pattern is here”. Then a bend lets high totals through and holds low ones near zero.', {
+  knob: { label: 'How well does the pattern match?', min: -3, max: 3, step: 0.1, value: 1.5, say: v => (v > 0.5 ? 'A match: the neuron fires.' : v > -0.05 ? 'A weak match: hardly any output.' : 'No match: the output stays close to zero.') },
+}];
+// Predictions. Options and right answers come from the numbers of the example.
+function guess(c, question) {
+  const a = c.finals.slice(0, 3).map(f => f[0]).sort();
+  return new Set(a).size < 3 ? {} : { ask: { q: question, a: a.map(c.esc), ok: -1, id: 'guess' } };
+}
+function mine(c) {
+  if (!c.guessed) return '';
+  const hit = c.finals.find(f => c.esc(f[0]) === c.guessed);
+  return hit ? `You chose ${q(c.guessed)}. The model gives it ${pct(hit[1])}${hit === c.finals[0] ? ', its top choice' : ''}. ` : '';
+}
+function whoWins(c) {
+  const seen = new Set(), top = c.matches.filter(m => !seen.has(c.tokens[m.k]) && seen.add(c.tokens[m.k])).slice(0, 3);
+  if (top.length < 3) return {};
+  const best = top[0], a = [...top].sort((x, y) => x.k - y.k), name = q(c.esc(c.tokens[best.k]));
+  return {
+    before: ['A query is compared with every key', `Like a search: your question is checked against the label of every folder. A close match gives a high ${term('score')}.`],
+    ask: { q: `Which token will match ${q(c.esc(c.tokens[c.tok]))} best?`, a: a.map(m => c.esc(c.tokens[m.k])), ok: a.indexOf(best), why: best.k === 0 ? `It is ${name}, the first token. It is often a resting place for heads that find nothing useful.` : best.k === c.tok ? `It is ${name} itself. A token may also look at itself.` : `This head finds ${name} the best match.` },
+  };
+}
+function howMany(c) {
+  const f = c.acts.filter(v => v > c.thr).length, u = f / c.acts.length;
+  return {
+    before: ['How many neurons will fire?', `All ${n(c.acts.length)} neurons check ${c.text ? 'this token' : c.who} at the same moment. Bright squares will be the ones that fire.`],
+    ask: { q: 'Make a guess first:', a: ['Almost all', 'About half', 'Only a small part'], ok: u > 0.75 ? 0 : u > 0.25 ? 1 : 2, why: `${n(f)} of ${n(c.acts.length)} fire here. That is ${pct(u)}.` },
+  };
+}
 // Say plainly when attention is close to even, and where it is sharpest.
 function spreadOut(c) {
   const share = pct(c.weights[c.best]), even = 1 / c.weights.length;
   if (c.weights[c.best] > 5 * even) return `The brightest patch got ${share}; an even split would give each ${pct(even)}.`;
-  return `Here they are almost even: the top patch gets ${share}, an even split is ${pct(even)}.${c.sharpest.l === c.l ? '' : ` Open layer ${c.sharpest.l} to see sharper attention (${pct(c.sharpest.v)}).`}`;
+  return `Here they are almost even: the top patch gets ${share}, an even split is ${pct(even)}.${c.sharpest.l === c.l ? '' : ` It is sharpest in layer ${c.sharpest.l} (${pct(c.sharpest.v)}).`}`;
 }
 function l0(c) {
   const { L } = c.ex.dims;
@@ -87,19 +150,31 @@ function l0(c) {
 }
 
 // Idea boxes: one picture-sized thought each, always visible.
+const MEETING = ['Think of a meeting', 'Everyone keeps a notepad. First they listen to each other (attention). Then each person thinks alone (neurons) and adds to the notepad. They repeat this many times. At the end, one person reads out the answer. (An analogy: the notepads are really lists of numbers.)'];
 export const IDEAS = {
   text: {
+    intro: MEETING,
+    wrap: ['The one thing to remember', 'Tokens listen, then think, and write every result on the same notepad. The answer is read from the last notepad, once.'],
     embed: ['Similar words, similar numbers', 'Think of each vector as a place on a map. Training moves tokens that are used alike, such as “cat” and “dog”, close together. (The real map has hundreds of directions, not two.)'],
     attn: ['Attention is a search inside the sentence', 'Picture a filing cabinet. The query is the question you bring. The key is the label on each folder. The value is what is inside. You read most from the folders whose labels match, and a little from the rest. (An analogy: the real query and key are lists of numbers.)'],
     mlp: ['Attention gathers, neurons digest', 'Attention moves information between tokens. The neurons then work on each token separately, and add what they learned in training. Many facts seem to be stored in this step.'],
     output: ['It is always a guess about the next token', 'The model does not look the answer up. It scores every possible next token. What we read as knowledge is the habit of giving the right one a high score.'],
   },
   vision: {
+    intro: MEETING,
+    wrap: ['The one thing to remember', 'Patches listen, then think, and write every result on the same notepad. The answer is read from the notepad of [CLS], once.'],
     embed: ['An image is a sentence made of patches', 'After this step the model handles patches exactly as a language model handles words. That is why the rest of the diagram is the same for text and images.'],
     attn: ['Patches can look anywhere at once', 'An ear patch can use an eye patch on the other side of the image, already in layer 0. Older image networks had to pass information along, neighbour by neighbour.'],
     mlp: ['Attention gathers, neurons digest', 'Attention moves information between patches. The neurons then work on each patch separately, and turn “fur here, ear there” into something more useful.'],
     output: ['[CLS] is the note-taker', '[CLS] contains no image content at the start. In every layer it collects from the patches through attention. At the end only its notes are read.'],
   },
+};
+
+// The wrong picture beside the right one.
+export const MISTAKES = {
+  embed: ['The model looks up what the word means.', 'It picks a row of learned numbers. Meaning only shows in how rows relate to each other.'],
+  attn: ['Tokens move or swap places.', 'Every token stays where it is. Copies of information travel and are added.'],
+  mlp: ['One neuron holds one idea.', 'Most neurons react to several things, and most ideas use many neurons.'],
 };
 
 // Answers the most common misreading of the peeks.
@@ -151,7 +226,22 @@ export const CHECKS = {
   output: c => ({ q: c.text ? 'The model writes ten more tokens. How many times does it run?' : 'You show the model a photo of something that is not in its list. What happens?', a: c.text ? ['Once', 'Ten times'] : ['It says “unknown”', 'It picks a listed class'], ok: 1, why: c.text ? 'Each run gives one token. The text grows by one and the model runs again.' : 'The percentages are shared among known classes only, so one of them must win.' }),
 };
 
+// The roadmap: questions raised in the introduction and answered in the conclusion.
 export const RECAP = {
-  text: ['Text becomes tokens, and each token becomes a row of numbers.', 'Attention lets tokens collect information from earlier tokens.', 'Neurons process each token and add what they learned.', 'Every step adds to one running total, layer after layer.', 'The last numbers are compared with every word to give the next one.'],
-  vision: ['An image becomes patches, and each patch becomes a row of numbers.', 'Attention lets patches collect information from each other.', 'Neurons process each patch and add what they learned.', 'Every step adds to one running total, layer after layer.', '[CLS] collects the result, and its numbers choose the class.'],
+  text: [
+    ['How does text become numbers?', 'Text is cut into tokens. Each token picks its own row of learned numbers, and its position is added.'],
+    ['How does the last token learn about the others?', 'Through attention. Its query is compared with the keys of earlier tokens, and good matches hand over more of their value.'],
+    ['What do the neurons do?', 'They work on each token alone. A neuron that finds its pattern fires and adds its own push.'],
+    ['Where does the answer come from?', 'The final numbers of the last token are compared with every token in the list. The scores become percentages.'],
+  ],
+  vision: [
+    ['How does an image become numbers?', 'The image is cut into patches. Learned filters turn each patch into a row of scores, and its position is added.'],
+    ['How does [CLS] learn about the image?', 'Through attention. Its query is compared with the keys of all patches, and good matches hand over more of their value.'],
+    ['What do the neurons do?', 'They work on each patch alone. A neuron that finds its pattern fires and adds its own push.'],
+    ['Where does the answer come from?', 'The final numbers of [CLS] are compared with every class in the list. The scores become percentages.'],
+  ],
+};
+export const NEXT = {
+  text: '<p>A chatbot runs this same loop with a larger model and more training. An image model uses the same layers; only the first and last step differ.</p>',
+  vision: '<p>A language model uses the same layers on words; only the first and last step differ. There, tokens may only look back.</p>',
 };

@@ -19,6 +19,17 @@ Other models: `--text distilgpt2`, `--vision deit-small` or `--vision vit-base`.
 
 Static hosting (no Python at view time): `uv run neurolens build --site --out public/`.
 
+### On your phone
+
+The page works on phones and tablets. A static build (`--site`) opens on any device from any host. To reach the live
+server from a phone on the same Wi-Fi:
+
+```bash
+uv run neurolens serve --host 0.0.0.0           # then open http://<your computer's IP>:8000 on the phone
+```
+
+The server has no login, so do this only on a network you trust.
+
 ### Docker
 
 ```bash
@@ -63,12 +74,17 @@ CI runs lint, tests, the parity check and a Docker build.
 
 ## The guided lesson
 
-Under the model diagram, four chapters (input, attention, neurons, answer) animate the current example step by
-step. `lessons.js` holds the words (captions, idea boxes, expandable sections, quick checks), `scenes.js` the
-pictures, and `lesson.js` plays them. To add a step, add a caption and a scene at the same position in both.
+The page opens with a lesson in six chapters that animates the current example step by step: the question, input,
+attention, neurons, the answer, and a conclusion that returns to the question. `lessons.js` holds the words (captions,
+idea boxes, common mistakes, expandable sections, quick checks), `scenes.js` the pictures, and `lesson.js` plays them.
+To add a step, add a caption and a scene at the same position in both.
+
+A step can also have an `ask` (the student predicts before the picture plays) or a `knob` (a slider that redraws the
+picture). The introduction and conclusion are not steps of the model, so they live in `S.guide`, not on the depth
+slider. On a keyboard, ← and → move through the lesson; on a phone, swipe the picture.
 
 The model itself has three views: the overview (`map.js`), 3D (`view3d.js`) and one layer up close
-(`blueprint.js`). `about.js` holds each model's history, citations and links; add an entry there when you add a
+(`blueprint.js`). On phones the overview and the close-up are drawn from top to bottom (`renderTall`). `about.js` holds each model's history, citations and links; add an entry there when you add a
 checkpoint to `registry.py`.
 
 ## Notes on what you see

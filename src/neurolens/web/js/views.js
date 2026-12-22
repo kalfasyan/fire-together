@@ -14,7 +14,8 @@ export function showTip(e, html) {
   tip.innerHTML = html;
   tip.style.display = 'block';
   tip.style.left = `${Math.max(8, Math.min(innerWidth - tip.offsetWidth - 8, e.clientX + 14))}px`;
-  tip.style.top = `${e.clientY + 16}px`;
+  const below = e.clientY + 16; // above the finger or pointer when there is no room below
+  tip.style.top = `${below + tip.offsetHeight + 8 > innerHeight ? Math.max(8, e.clientY - tip.offsetHeight - 24) : below}px`;
 }
 export const hideTip = () => { tip.style.display = 'none'; };
 
@@ -139,7 +140,7 @@ export function renderAttention(app) {
   if (ex.kind === 'text') {
     $('attnnote').textContent = `Where "${ex.tokens[S.tok]}" looks in this layer, one row per head; later tokens are hidden from it. Tap a row to colour the input by that head.`;
     if (!$('attnc')) box.innerHTML = '<canvas id="attnc"></canvas>';
-    const c = $('attnc'), dpr = Math.min(2, devicePixelRatio || 1), w = c.clientWidth || 300, lab = 44, rh = 18, h = (H + 1) * rh + 4, cw = (w - lab) / T;
+    const c = $('attnc'), dpr = Math.min(2, devicePixelRatio || 1), w = c.clientWidth || 300, lab = 44, rh = matchMedia('(pointer:coarse)').matches ? 30 : 18, h = (H + 1) * rh + 4, cw = (w - lab) / T;
     c.width = w * dpr; c.height = h * dpr; c.style.height = `${h}px`;
     const x = c.getContext('2d');
     x.scale(dpr, dpr);

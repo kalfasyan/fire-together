@@ -36,6 +36,16 @@ export function cellAt(canvas, e) {
   return i >= 0 && i < g.n ? i : -1;
 }
 
+// A fingertip covers many squares: take the strongest neuron under it.
+export function touchedNeuron(canvas, e, vals, reach = 14) {
+  const g = canvas._grid, r = canvas.getBoundingClientRect();
+  if (!g) return -1;
+  const size = (g.cell * r.width) / canvas.width, x = (e.clientX - r.left) / size, y = (e.clientY - r.top) / size, d = reach / size;
+  let best = cellAt(canvas, e);
+  for (let i = 0; i < g.n; i++) if (Math.hypot((i % g.k) + 0.5 - x, Math.floor(i / g.k) + 0.5 - y) <= d && (best < 0 || vals[i] > vals[best])) best = i;
+  return best;
+}
+
 // MLP neurons: heat colours; animated "spike" when values change.
 export class NeuronGrid {
   constructor(canvas) { this.canvas = canvas; this.cur = null; this.raf = 0; }
