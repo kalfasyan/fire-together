@@ -281,6 +281,7 @@ summary{flex-wrap:nowrap}
   /* Back and Next stay under the thumb while the caption scrolls */
   #stepnav{position:sticky;bottom:0;flex-wrap:nowrap;margin-inline:-14px;padding:10px 14px max(10px,env(safe-area-inset-bottom));background:var(--panel);border-top:1px solid var(--line);z-index:2}
   #dots button{min-height:32px;width:28px}
+  #caption.touring #steptext{min-height:4.9em}
   #instory p{flex-basis:100%}
   .seg{width:100%}
   .seg button{flex:1 1 auto;min-height:44px;padding:0 8px}
