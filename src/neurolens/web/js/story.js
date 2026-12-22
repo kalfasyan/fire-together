@@ -1,7 +1,7 @@
 // The thread through the lesson: what the model is trying to do with this example, and what each
 // chapter contributes to it. Numbers come from the example; nothing here is precomputed by hand.
 
-import { $, esc, short, shown } from './views.js';
+import { esc, short, shown } from './views.js';
 
 // Per bundled example: the question, why it is a puzzle, and the tokens that hold the clue.
 const STORIES = {
@@ -27,17 +27,23 @@ function link(ex, story) {
   return found.get(ex);
 }
 
-export function renderStory({ ex, S }) {
-  const box = $('story'), { L, T, V } = ex.dims, text = ex.kind === 'text', story = text ? storyOf(S.exId) : null, finals = ex.readout(L, text ? T - 1 : 0);
-  const name = s => (text ? word(s) : esc(short(s))), rest = 1 - finals.slice(0, 3).reduce((a, [, v]) => a + v, 0);
-  const bars = [...finals.slice(0, 3).map(([s, v]) => [name(s), v]), [`all ${(V - 3).toLocaleString()} others`, rest]];
-  box.innerHTML = `<div>
-      <h2>${text ? 'The task: what comes next?' : 'The task: what is in this picture?'}</h2>
-      ${text ? `<p class="sentence">${esc(ex.tokens.slice(-28).join(''))}<span class="blank" aria-label="blank"></span></p>` : ''}
-      <p>${text ? (story?.puzzle ?? `GPT-2 has one job: predict the next token. It does so from the numbers of the last token, “${word(ex.tokens[T - 1])}”. Whatever it needs from the rest of the text must first travel there.`) : `The model must choose one of ${V.toLocaleString()} labels. It reads its answer from one extra token, [CLS], which starts without any image content. Everything it needs must first travel there from the patches.`}</p>
-    </div>
-    <div><b>The model's answer</b><p class="note">Given once, at the very end. The lesson shows how it gets there.</p>
-      <div class="bars">${bars.map(([s, v], i) => `<div class="bar"><span>${s}</span><b class="${i ? '' : 'top'}" style="width:${Math.max(1, v * 100)}%"></b><em>${pct(v)}</em></div>`).join('')}</div></div>`;
+// What the introduction and conclusion need: the puzzle, the clue's tokens and the strongest real link.
+export function storyOfExample({ ex, S }) {
+  if (ex.kind !== 'text') return {};
+  const story = storyOf(S.exId), T = ex.dims.T, best = link(ex, story);
+  return { puzzle: story?.puzzle, clue: story ? [...Array(T).keys()].filter(t => story.clue.includes(ex.tokens[t])) : [], link: best ?? strongest(ex) };
+}
+// Without a story: the head through which the last token listens most to one other token (the first
+// token is skipped, because idle heads rest there).
+const anyLink = new WeakMap();
+function strongest(ex) {
+  if (!anyLink.has(ex)) {
+    const { L, H, T } = ex.dims;
+    let best = null;
+    for (let l = 0; l < L; l++) for (let h = 0; h < H; h++) { const w = ex.attnRow(l, h, T - 1); for (let k = 1; k < T - 1; k++) if (w[k] > (best?.v ?? 0)) best = { l, h, v: w[k], k }; }
+    anyLink.set(ex, best);
+  }
+  return anyLink.get(ex);
 }
 
 // What the current chapter adds to the story. `show` is a jump to the strongest link, if there is one.

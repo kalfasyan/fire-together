@@ -6,7 +6,7 @@ import { activationLevel, heat } from './colors.js';
 import { C, bend, css, lerp, part, spread } from './pen.js';
 
 const pct = v => `${(v * 100).toFixed(v < 0.1 ? 1 : 0)}%`;
-const num = v => (v < 0 ? `−${Math.abs(v).toFixed(2)}` : v.toFixed(2));
+const num = v => (v < -0.004 ? `−${Math.abs(v).toFixed(2)}` : v.toFixed(2));
 
 // ------------------------------------------------------------------ shared: a + b = c on vectors
 function sum(p, t, rows) {
@@ -29,6 +29,117 @@ function sum(p, t, rows) {
   });
   p.text(`Showing the first ${n} of ${rows[0].v.length} numbers · cyan negative, red positive`, p.W / 2, 343, { max: p.W - 16, size: p.narrow ? 11 : 12, color: C.mut, align: 'center' });
 }
+
+// ------------------------------------------------------------------ the question
+const TEXT_LIMIT = 28; // words of a long input that fit the picture
+const sentence = (p, c, t) => {
+  const size = p.narrow ? 24 : 32, room = p.W - 48, lines = [''];
+  for (const w of c.ex.tokens.slice(-TEXT_LIMIT).join('').split(/(\n)|(?<= )/).filter(Boolean)) {
+    if (w === '\n') lines.push('');
+    else if (lines.at(-1) && p.width(lines.at(-1) + w, size, true) > room) lines.push(w);
+    else lines[lines.length - 1] += w;
+  }
+  if (p.width(lines.at(-1), size, true) + 80 > room) lines.push('');
+  const lh = size * 1.45, y = p.H / 2 - ((lines.length - 1) * lh) / 2;
+  lines.forEach((s, i) => p.text(s, 24, y + i * lh, { size, bold: true }));
+  const x = 24 + p.width(lines.at(-1), size, true) + 8;
+  p.fade(0.35 + 0.65 * part(t, 0, 0.4), () => { p.box(x, y + (lines.length - 1) * lh - size * 0.62, 64, size * 1.24, { stroke: C.now, dash: [5, 4] }); p.text('?', x + 32, y + (lines.length - 1) * lh, { size, bold: true, color: C.now, align: 'center' }); });
+};
+const picture = (p, c) => {
+  const S = Math.min(p.W - 32, p.H - 32);
+  p.x.drawImage(c.img, (p.W - S) / 2, (p.H - S) / 2, S, S);
+};
+const chances = (p, c, t) => {
+  const rest = 1 - c.finals.slice(0, 4).reduce((a, f) => a + f[1], 0), rows = [...c.finals.slice(0, 4), [`${(c.ex.dims.V - 4).toLocaleString()} others`, rest]];
+  const lx = p.narrow ? 124 : 210, bw = p.W - lx - 66, most = Math.max(...rows.map(r => r[1]));
+  rows.forEach(([word, v], i) => {
+    const y = 54 + i * 62, u = part(t, i * 0.1, i * 0.1 + 0.4), you = c.guessed && c.esc(word) === c.guessed, other = i === 4;
+    p.text(word, 14, y, { bold: !i, color: i ? (other ? C.mut : C.ink) : C.now, max: lx - 24 });
+    if (you) p.text('your pick', 14, y + 20, { size: 12, color: C.attn });
+    p.box(lx, y - 13, Math.max(2, (bw * v * u) / most), 26, other ? { stroke: C.mut, r: 4, dash: [4, 3] } : { fill: i ? C.fire : C.now, r: 4 });
+    p.text(pct(v * u), lx + (bw * v * u) / most + 8, y, { bold: !i });
+  });
+};
+// Where the clue is and where it is needed. Before the lesson the wires are a question; after it,
+// they carry the real weights of the strongest link.
+const clue = done => (p, c, t) => {
+  const last = c.tok, room = Math.max(2, Math.min(last + 1, Math.floor((p.W - 16) / (p.narrow ? 62 : 78))));
+  const marked = c.clue.length ? c.clue : done && c.link ? [c.link.k] : [], order = [last, ...marked, ...[...Array(last).keys()].reverse()];
+  const show = [...new Set(order)].slice(0, room).sort((a, b) => a - b), slot = (p.W - 16) / show.length, w = Math.min(slot - 6, 100), y = 236;
+  const at = k => 8 + slot * (show.indexOf(k) + 0.5), weights = done && c.link ? c.ex.attnRow(c.link.l, c.link.h, last) : null, from = show.filter(k => k !== last && (marked.length ? marked.includes(k) : true));
+  for (const k of from) {
+    const a = [at(k), y - 20], b = [at(last), y - 20], lift = Math.min(60 + Math.abs(a[0] - b[0]) * 0.42, 300), v = weights ? weights[k] : 0;
+    const path = to => { p.x.beginPath(); for (let i = 0; i <= 30; i++) p.x.lineTo(...bend(a, b, lift, (to * i) / 30)); p.x.stroke(); };
+    p.x.strokeStyle = C.attn; p.x.lineWidth = done ? 1.5 + 14 * v : 1.5;
+    if (!done) p.x.setLineDash([4, 6]);
+    path(part(t, 0.15, 0.7)); p.x.setLineDash([]);
+    if (done) for (let i = 0, n = Math.max(1, Math.round(v * 20)); i < n; i++) { const f = t * 1.6 - (0.6 * i) / n; if (f > 0 && f < 1) p.dot(...bend(a, b, lift, f), 3.5, C.now); }
+  }
+  for (const k of show) {
+    const mark = marked.includes(k);
+    p.fade(mark || k === last || !marked.length ? 1 : 0.5, () => p.chip(c.tokens[k], at(k), y, w, { on: k === last, color: mark ? C.attn : C.line }));
+    if (weights && mark) p.fade(part(t, 0.4, 0.8), () => p.text(pct(weights[k]), at(k), y + 31, { align: 'center', bold: true }));
+  }
+  if (!done && marked.length) p.text('the clue', marked.filter(k => show.includes(k)).reduce((a, k, _, all) => a + at(k) / all.length, 0), y + 32, { align: 'center', color: C.attn, bold: true });
+  if (!done) p.fade(part(t, 0.6, 1), () => { const low = marked.includes(last - 1) && slot < 90 ? 24 : 0; p.text('the answer', p.W - 10, y + 32 + low, { align: 'right', color: C.now, bold: true }); p.text('is read here', p.W - 10, y + 50 + low, { align: 'right', color: C.now, size: 13 }); p.text('How does it get there?', p.W / 2, 28, { align: 'center', bold: true, size: 17 }); });
+  else p.fade(part(t, 0.65, 1), () => { const aw = Math.min(130, p.width(c.finals[0][0], 14, true) + 26), ax = Math.min(at(last), p.W - aw / 2 - 8); p.arrow(at(last), y + 20, at(last), y + 50, C.now); p.chip(c.finals[0][0], ax, y + 72, aw, { on: true, h: 38 }); });
+  const hidden = last + 1 - show.length;
+  if (hidden > 0) p.text(`${hidden} token${hidden > 1 ? 's' : ''} not drawn`, 12, p.H - 14, { size: 12, color: C.mut });
+};
+const emptySpot = (p, c, t) => {
+  const S = p.narrow ? 200 : 270, x0 = 14, y0 = (p.H - S) / 2, q = S / c.g, cls = [p.W - (p.narrow ? 62 : 120), p.H / 2];
+  p.x.drawImage(c.img, x0, y0, S, S);
+  p.x.strokeStyle = C.attn; p.x.lineWidth = 1.5; p.x.setLineDash([4, 6]);
+  for (const [r, col] of [[3, 4], [5, 9], [7, 6], [10, 10], [11, 3]]) { const a = [x0 + (col + 0.5) * q, y0 + (r + 0.5) * q], u = part(t, 0.1, 0.7); p.x.beginPath(); for (let i = 0; i <= 24; i++) p.x.lineTo(...bend(a, [cls[0] - 40, cls[1]], 16, (u * i) / 24)); p.x.stroke(); }
+  p.x.setLineDash([]);
+  p.chip('[CLS]', ...cls, 76, { on: true, h: 40 });
+  p.text('no image yet', cls[0], cls[1] + 36, { align: 'center', color: C.mut });
+  p.fade(part(t, 0.6, 1), () => p.text('How does the image get there?', p.W / 2, 22, { align: 'center', bold: true, size: 17, max: p.W - 16 }));
+};
+// The route: four small pictures, with the two middle ones repeated in every layer.
+const route = done => (p, c, t) => {
+  const xs = [0.125, 0.375, 0.625, 0.875].map(f => p.W * f), y = 172, s = p.narrow ? 52 : 80, u = done ? 1 : t;
+  const names = ['Numbers', 'Attention', 'Neurons', 'Answer'], subs = p.narrow ? ['', 'share', 'think', ''] : [c.text ? 'text goes in' : 'an image goes in', 'share', 'think alone', 'read once'];
+  p.line(xs[0], y, xs[3], y, C.line, 5);
+  if (!done) p.line(xs[0], y, lerp(xs[0], xs[3], part(t, 0, 0.9)), y, C.now, 5);
+  p.fade(part(u, 0.55, 0.8), () => { // the loop
+    const a = xs[1], b = xs[2], top = y - s / 2 - 34;
+    p.line(b, y - s / 2 - 6, b, top, C.mut); p.line(b, top, a, top, C.mut); p.arrow(a, top, a, y - s / 2 - 8, C.mut);
+    p.text(`× ${c.ex.dims.L} layers`, (a + b) / 2, top - 16, { align: 'center', bold: true });
+  });
+  xs.forEach((x, i) => p.fade(part(u, i * 0.2, i * 0.2 + 0.25), () => {
+    const l = x - s / 2, q = s / 5;
+    p.box(l - 6, y - s / 2 - 6, s + 12, s + 12, { fill: C.panel, stroke: [C.mut, C.attn, C.mlp, C.now][i], lw: 2, r: 10 });
+    if (i === 0) p.strip(c.input, l, y - s / 6, s, s / 3);
+    if (i === 1) { const d = [0.12, 0.5, 0.88].map(f => l + s * f), by = y + s * 0.28; p.x.strokeStyle = C.attn; [[0, 4], [1, 1.5]].forEach(([k, w]) => { p.x.lineWidth = w; p.x.beginPath(); for (let j = 0; j <= 16; j++) p.x.lineTo(...bend([d[k], by], [d[2], by], s * (k ? 0.5 : 1), j / 16)); p.x.stroke(); }); d.forEach((X, k) => p.dot(X, by, s * 0.08, k === 2 ? C.now : C.ink)); }
+    if (i === 2) for (let k = 0; k < 25; k++) { p.x.fillStyle = [6, 13, 21].includes(k) ? C.mlp : C.cell; p.x.fillRect(l + (k % 5) * q + 1, y - s / 2 + Math.floor(k / 5) * q + 1, q - 2, q - 2); }
+    if (i === 3) [0.95, 0.5, 0.25].forEach((f, k) => p.box(l, y - s * 0.38 + k * s * 0.28, s * f, s * 0.18, { fill: k ? C.fire : C.now, r: 2 }));
+    p.text(names[i], x, y + s / 2 + 26, { align: 'center', bold: true, size: p.narrow ? 13 : 15 });
+    p.text(subs[i], x, y + s / 2 + 46, { align: 'center', size: 13, color: C.mut });
+    if (done) p.fade(part(t, i * 0.2, i * 0.2 + 0.2), () => { const ty = y + s / 2 + 74; p.dot(x, ty, 12, C.now); p.x.strokeStyle = C.bg; p.x.lineWidth = 2.5; p.x.beginPath(); p.x.moveTo(x - 5, ty); p.x.lineTo(x - 1, ty + 4); p.x.lineTo(x + 6, ty - 5); p.x.stroke(); });
+  }));
+};
+// The conclusion's big idea: the real size of everything added to the running total.
+const additions = (p, c, t) => {
+  const { L } = c.ex.dims, adds = [...Array(2 * L).keys()].map(i => (i % 2 ? c.ex.norms.mlp_out : c.ex.norms.attn_out)[i >> 1][c.tok]), most = Math.max(...adds, 1e-6);
+  const y = 262, x0 = 20, w = p.W - 40, bw = w / (2 * L), at = i => x0 + (i + 0.5) * bw, u = part(t, 0, 0.9);
+  p.text('attention', 32, 24, { color: C.ink }); p.dot(20, 24, 6, C.attn); p.text('neurons', 128, 24, { color: C.ink }); p.dot(116, 24, 6, C.mlp);
+  adds.forEach((v, i) => p.fade(part(t, (0.8 * i) / adds.length, (0.8 * i) / adds.length + 0.12), () => {
+    const h = Math.max(3, (190 * v) / most);
+    p.box(at(i) - bw * 0.38, y - 8 - h, bw * 0.76, h, { fill: i % 2 ? C.mlp : C.attn, r: 2 });
+  }));
+  p.line(x0 - 8, y, x0 + w + 8, y, C.line, 6); p.line(x0 - 8, y, lerp(x0 - 8, x0 + w + 8, u), y, C.now, 6);
+  for (let l = 0; l < L; l++) if (L <= 6 || l % (p.narrow ? 3 : 2) === 0 || l === L - 1) p.text(`${p.narrow ? 'L' : 'Layer '}${l}`, at(2 * l) + bw / 2, y + 22, { align: 'center', size: 12, color: C.mut });
+  p.text('the running total', p.W / 2, y + 48, { align: 'center', color: C.now, bold: true });
+  p.text('Bar height: size (length) of what each step adds', p.W / 2, p.H - 14, { align: 'center', size: 12, color: C.mut, max: p.W - 10 });
+};
+const looked = (p, c, t) => {
+  const S = Math.min(p.narrow ? 190 : 280, p.H - 60), x0 = 14, y0 = (p.H - S) / 2, q = S / c.g, most = Math.max(...c.weights.slice(1), 1e-6), tx = x0 + S + (p.narrow ? 14 : 50);
+  p.x.drawImage(c.img, x0, y0, S, S);
+  p.fade(0.55 * part(t, 0, 0.3), () => { p.x.fillStyle = C.bg; p.x.fillRect(x0, y0, S, S); });
+  for (let k = 1; k < c.weights.length; k++) { const v = c.weights[k] / most; p.fade(v * 0.85 * part(t, 0.1, 0.6), () => { p.x.fillStyle = `rgb(${heat(0.35 + v * 0.4)})`; p.x.fillRect(x0 + ((k - 1) % c.g) * q, y0 + Math.floor((k - 1) / c.g) * q, q, q); }); }
+  p.fade(part(t, 0.5, 0.9), () => { p.text('[CLS] says', tx, p.H / 2 - 34, { color: C.mut }); p.text(c.finals[0][0], tx, p.H / 2, { size: p.narrow ? 19 : 28, bold: true, color: C.now, max: p.W - tx - 6 }); p.text(pct(c.finals[0][1]), tx, p.H / 2 + 32); });
+};
 
 // ------------------------------------------------------------------ 1. text becomes numbers
 // Lay tokens out in centred rows; drops the earliest ones if they don't fit.
@@ -171,7 +282,14 @@ const filterScores = (p, c, t) => {
 
 // ------------------------------------------------------------------ 2. attention
 // Step 0: alone. 1: ask. 2: percentages. 3: information moves.
+// The slider multiplies the scores before softmax: 0 is an even split, 1 is the real model.
+const sharpen = (c, by) => {
+  const top = c.matches[0].score, e = c.matches.map(m => Math.exp(by * (m.score - top))), sum = e.reduce((a, b) => a + b, 0), w = new Float32Array(c.weights.length);
+  c.matches.forEach((m, i) => { w[m.k] = e[i] / sum; });
+  return w;
+};
 const attendText = step => (p, c, t) => {
+  if (step === 2 && (c.knob ?? 1) !== 1) c = { ...c, weights: sharpen(c, c.knob) };
   const { T } = c.ex.dims, room = Math.floor((p.W - 16) / 58), seen = [...Array(c.tok + 1).keys()];
   let show = [...Array(T).keys()];
   if (T > room) show = seen.sort((a, b) => (b === c.tok) - (a === c.tok) || c.weights[b] - c.weights[a]).slice(0, room).sort((a, b) => a - b);
@@ -233,6 +351,7 @@ const queryMeetsKeys = (p, c, t) => {
   p.text(p.narrow ? `Head ${c.oneHead} · first ${Math.min(c.roles.q.length, Math.floor(w / 11))} of ${c.roles.q.length} numbers shown, all used` : `Head ${c.oneHead} · score = multiply each pair, add up, divide by √${c.roles.q.length} · first ${Math.min(c.roles.q.length, Math.floor(w / 11))} of ${c.roles.q.length} numbers shown, all used`, p.W / 2, p.H - 14, { size: 12, color: C.mut, align: 'center', max: p.W - 10 });
 };
 const attendImage = step => (p, c, t) => {
+  if (step === 2 && c.knob !== undefined && c.knob !== c.l) c = { ...c, l: c.knob, weights: c.ex.attnRow(c.knob, c.head, c.tok) };
   const S = p.narrow ? 212 : 290, x0 = 12, y0 = p.narrow ? 10 : (p.H - S - 24) / 2, q = S / c.g, cls = [x0 + S + (p.narrow ? 48 : 70), y0 + S / 2];
   const at = k => (k ? [x0 + (((k - 1) % c.g) + 0.5) * q, y0 + (Math.floor((k - 1) / c.g) + 0.5) * q] : cls), me = at(c.tok);
   const top = [...c.weights.keys()].filter(k => k && k !== c.tok).sort((a, b) => c.weights[b] - c.weights[a]).slice(0, 14);
@@ -261,7 +380,7 @@ const attendImage = step => (p, c, t) => {
       p.text(pct(c.weights[k]), x + s + 8, y + s / 2, { bold: true });
     });
     p.text('Most attention', p.narrow ? 14 : cls[0] + 70, p.narrow ? y0 + S + 18 : y0 + 12, { size: 13, color: C.mut });
-    p.text(`${c.headName} · strongest 14 patches have lines`, p.W / 2, p.H - 10, { align: 'center', size: 12, color: C.mut, max: p.W - 10 });
+    p.text(`Layer ${c.l} · ${c.headName.toLowerCase()} · strongest 14 patches have lines`, p.W / 2, p.H - 10, { align: 'center', size: 12, color: C.mut, max: p.W - 10 });
   });
 };
 const attended = (p, c, t) => sum(p, t, [
@@ -282,7 +401,34 @@ const neurons = step => (p, c, t) => {
     p.x.fillRect(g.x + (i % g.k) * g.s, g.y + Math.floor(i / g.k) * g.s, g.s - 0.8, g.s - 0.8);
   }
   const fired = c.acts.filter(v => v > c.thr).length;
-  p.text(step ? `${fired} of ${c.acts.length.toLocaleString()} fire above ${c.thr.toFixed(2)} (${pct(fired / c.acts.length)})` : `${c.acts.length.toLocaleString()} neurons, one square each`, p.W / 2, p.H - 14, { align: 'center', color: step ? C.now : C.mut });
+  p.fade(step ? part(t, 0.5, 0.8) : 1, () => p.text(step ? `${fired} of ${c.acts.length.toLocaleString()} fire above ${c.thr.toFixed(2)} (${pct(fired / c.acts.length)})` : `${c.acts.length.toLocaleString()} neurons, one square each`, p.W / 2, p.H - 14, { align: 'center', color: step ? C.now : C.mut }));
+};
+// One neuron up close. The curve is the real GELU; the learned pattern is a sketch, as the page does not load it.
+const gelu = x => 0.5 * x * (1 + Math.tanh(Math.sqrt(2 / Math.PI) * (x + 0.044715 * x ** 3)));
+const oneNeuron = (p, c, t) => {
+  const v = c.knob ?? 1.5, w = p.W - 24, u = part(t, 0.45, 0.9), out = gelu(v), on = v > 0.5;
+  p.text(`${c.who}: its numbers`, 12, 16, { bold: true, max: w });
+  p.strip(c.middle, 12, 28, w, 22);
+  p.fade(part(t, 0.1, 0.35), () => {
+    p.text('× the pattern this neuron looks for (sketch)', 12, 68, { bold: true, color: C.attn, max: w });
+    const n = Math.floor(w / 11), cw = w / n;
+    for (let i = 0; i < n; i++) p.box(12 + i * cw, 80, cw - 1, 22, { fill: C.cell, stroke: C.attn, lw: 0.6, r: 1 });
+  });
+  p.fade(part(t, 0.3, 0.5), () => p.text(`added up: total ${num(v)}`, 12, 124, { bold: true, max: w }));
+  const gx = p.narrow ? 14 : 40, gw = (p.narrow ? p.W * 0.6 : p.W * 0.5), y0 = 304, X = x => gx + ((x + 3) / 6) * gw, Y = o => y0 - o * 46;
+  p.line(gx, y0, gx + gw, y0, C.line, 2); p.line(X(0), Y(3), X(0), y0 + 6, C.line, 1.5);
+  p.x.strokeStyle = C.mut; p.x.lineWidth = 3; p.x.beginPath(); for (let i = 0; i <= 60; i++) p.x.lineTo(X(-3 + i / 10), Y(gelu(-3 + i / 10))); p.x.stroke();
+  p.text('no match', gx, y0 + 22, { size: 12, color: C.mut }); p.text('good match', gx + gw, y0 + 22, { size: 12, color: C.mut, align: 'right' });
+  p.text('the bend (GELU)', gx, 160, { size: 13, color: C.mut });
+  p.fade(u, () => {
+    p.line(X(v), y0, X(v), Y(out), C.now, 1.5); p.dot(X(v), Y(out), 7, C.now);
+    const bx = gx + gw + (p.narrow ? 34 : 90), bh = Math.max(2, Math.max(0, out) * 46);
+    p.box(bx, Y(3), 40, y0 - Y(3), { stroke: C.line, r: 4 });
+    p.box(bx, y0 - bh, 40, bh, { fill: C.mlp, r: 3 });
+    p.text(num(out), bx + 48, y0 - Math.max(8, bh - 8), { bold: true });
+    p.text(on ? 'fires' : 'quiet', bx + 20, y0 + 22, { align: 'center', bold: true, color: on ? '#ff8068' : C.mut });
+    p.text('output', bx + 20, Y(3) - 14, { align: 'center', size: 13, color: C.mut });
+  });
 };
 const push = (p, c, t) => {
   const top = c.topNeurons.slice(0, 4), most = Math.max(top[0].v, 1e-6), bx = 74, bw = p.narrow ? 70 : 170, wx = bx + bw + 62;
@@ -361,7 +507,7 @@ const verdict = (p, c, t) => {
 };
 
 export const SCENES = {
-  text: { embed: [textTokens, textIds, textLookup, position], attn: [attendText(0), threeRoles, queryMeetsKeys, attendText(2), attendText(3), attended], mlp: [neurons(0), neurons(1), push, processed], output: [ladder, compare(0), compare(1), again] },
-  vision: { embed: [cutUp, zoom, colours, unroll, filterScores, position], attn: [attendImage(0), threeRoles, attendImage(1), attendImage(2), attendImage(3), attended], mlp: [neurons(0), neurons(1), push, processed], output: [ladder, compare(0), compare(1), verdict] },
+  text: { intro: [sentence, chances, clue(false), route(false)], wrap: [clue(true), additions, route(true)], embed: [textTokens, textIds, textLookup, position], attn: [attendText(0), threeRoles, queryMeetsKeys, attendText(2), attendText(3), attended], mlp: [neurons(0), oneNeuron, neurons(1), push, processed], output: [ladder, compare(0), compare(1), again] },
+  vision: { intro: [picture, chances, emptySpot, route(false)], wrap: [looked, additions, route(true)], embed: [cutUp, zoom, colours, unroll, filterScores, position], attn: [attendImage(0), threeRoles, attendImage(1), attendImage(2), attendImage(3), attended], mlp: [neurons(0), oneNeuron, neurons(1), push, processed], output: [ladder, compare(0), compare(1), verdict] },
 };
 

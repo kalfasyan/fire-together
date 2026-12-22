@@ -7,7 +7,35 @@ import { $, esc, shown, short } from './views.js';
 const LEFT = 112, RIGHT = 120, MIN_LAYER = 72, BOX = 34, LINE = 128, GUESS = 182, ADDS = 250, FIRES = 300, HEIGHT = 308;
 const clip = (s, n) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
+// Phones get the same model as lines of text: one layer per row, read from top to bottom.
+const TALL = 600, ROW = 56, TOP = 92;
+function renderTall(app, W) {
+  const { ex, S } = app, { L } = ex.dims, t = S.tok, svg = $('mapsvg'), label = s => (ex.kind === 'text' ? shown(s).trim() || '␣' : short(s));
+  const adds = [ex.norms.attn_out, ex.norms.mlp_out].map(n => n.map(r => r[t])), most = Math.max(...adds.flat(), 1e-6), answer = ex.readout(L, t)[0][0];
+  const x0 = 34, a = 74, m = 146, end = 186, bars = W - 62, H = TOP + L * ROW + 60, y = l => TOP + l * ROW, room = Math.floor((bars - end - 14) / 7.4);
+  const seg = (s, d) => `<path class="stream seg" data-seg="${s}" d="${d}"/>`;
+  let s = `<text class="row" x="${end + 8}" y="${TOP - 14}">Our peek*</text><text class="row" x="${bars}" y="${TOP - 14}">Added</text>`;
+  s += seg(1, `M${x0} 40V${y(0) + 36}`);
+  for (let l = 0; l < L; l++) {
+    const Y = y(l), line = Y + 36, guess = ex.readout(l + 1, t)[0][0];
+    s += `<rect class="frame" data-l="${l}" x="${x0 - 8}" y="${Y}" width="${end - x0 + 8}" height="${ROW - 6}" rx="9"/><text class="name row" data-l="${l}" x="0" y="${Y + 28}">L${l}</text>`;
+    s += seg(2 * l + 1, `M${x0} ${line}H${a}`) + seg(2 * l + 2, `M${a} ${line}H${m}`) + seg(2 * l + 3, l < L - 1 ? `M${m} ${line}H${end - 6}V${line + 17}H${x0}V${line + ROW}` : `M${m} ${line}H${end - 6}V${line + 30}`);
+    for (const [st, c, cls, name] of [[2 * l + 1, a, 'attn', 'Attn'], [2 * l + 2, m, 'mlp', 'MLP']]) s += `<g class="part ${cls}" data-s="${st}"><title>Layer ${l} ${cls === 'attn' ? 'attention' : 'neurons'}</title><rect class="hit" x="${c - 36}" y="${Y}" width="72" height="${ROW - 6}"/><rect x="${c - 27}" y="${Y + 4}" width="54" height="25" rx="6"/><text x="${c}" y="${Y + 21}">${name}</text><circle cx="${c}" cy="${line}" r="7"/><path d="M${c - 4} ${line}h8M${c} ${line - 4}v8"/></g>`;
+    s += `<text class="guess row${guess === answer ? ' final' : ''}" x="${end + 8}" y="${Y + 28}">${esc(clip(label(guess), room))}</text>`;
+    s += `<rect class="battn" x="${bars}" y="${Y + 12}" width="${Math.max(1, (adds[0][l] / most) * 58)}" height="8" rx="2"/><rect class="bmlp" x="${bars}" y="${Y + 25}" width="${Math.max(1, (adds[1][l] / most) * 58)}" height="8" rx="2"/>`;
+  }
+  s += `<g class="part emb" data-s="0"><rect x="0" y="4" width="${end}" height="40" rx="8"/><text x="${end / 2}" y="29">Input becomes numbers</text></g>`;
+  s += `<g class="part out" data-s="${2 * L + 1}"><rect x="0" y="${H - 48}" width="${W - 2}" height="44" rx="8"/><text x="${W / 2}" y="${H - 21}">Output: ${esc(clip(label(answer), 24))}</text></g>`;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.style.width = `${W}px`; svg.style.height = `${H}px`;
+  svg.innerHTML = s;
+  svg.querySelectorAll('[data-s]').forEach(g => { g.onclick = () => app.open(+g.dataset.s); });
+  svg._geom = { tall: true };
+  moveMap(app);
+}
+
 export function renderMap(app) {
+  if ($('mapbox').clientWidth < TALL) return renderTall(app, $('mapbox').clientWidth);
   const { ex, S } = app, { L, F } = ex.dims, t = S.tok, svg = $('mapsvg');
   const W = Math.max($('mapbox').clientWidth, LEFT + RIGHT + L * MIN_LAYER), lw = (W - LEFT - RIGHT) / L;
   const label = s => (ex.kind === 'text' ? shown(s).trim() || '␣' : short(s));
@@ -38,9 +66,9 @@ export function renderMap(app) {
   s += part(0, 'emb', 'Embed', 'Embeddings: the input turned into numbers');
   s += `<g class="part out" data-s="${2 * L + 1}"><title>Final output for the selected token: ${esc(label(answer))}</title><rect x="${W - RIGHT + 14}" y="${LINE - 24}" width="${RIGHT - 18}" height="48" rx="7"/><text class="small" x="${W - 47}" y="${LINE - 6}">Output</text><text x="${W - 47}" y="${LINE + 13}">${esc(clip(label(answer), 13))}</text></g>`;
   svg.setAttribute('viewBox', `0 0 ${W} ${HEIGHT}`);
-  svg.style.width = `${W}px`;
+  svg.style.width = `${W}px`; svg.style.height = '';
   svg.innerHTML = s;
-  svg.querySelectorAll('[data-s]').forEach(g => { g.onclick = () => app.jump(+g.dataset.s); });
+  svg.querySelectorAll('[data-s]').forEach(g => { g.onclick = () => app.open(+g.dataset.s); });
   svg._geom = { centre, end: W - RIGHT + 14 };
   moveMap(app);
 }
@@ -56,9 +84,12 @@ export function moveMap(app) {
     p.classList.toggle('ahead', s > now);
   });
   svg.querySelectorAll('[data-l]').forEach(f => f.classList.toggle('open', (phase === 'attn' || phase === 'mlp') && +f.dataset.l === l));
-  svg.querySelector('#lit').setAttribute('x2', phase === 'output' ? g.end : g.centre(now) + (now ? 10 : 38));
-  const box = $('mapbox'), x = g.centre(now);
-  if (box.scrollWidth > box.clientWidth) box.scrollLeft = x - box.clientWidth / 2;
+  svg.querySelectorAll('[data-seg]').forEach(p => p.classList.toggle('lit', +p.dataset.seg <= now));
+  if (!g.tall) {
+    svg.querySelector('#lit').setAttribute('x2', phase === 'output' ? g.end : g.centre(now) + (now ? 10 : 38));
+    const box = $('mapbox'), x = g.centre(now);
+    if (box.scrollWidth > box.clientWidth) box.scrollLeft = x - box.clientWidth / 2;
+  }
 
   const text = ex.kind === 'text', unit = text ? 'token' : 'patch';
   $('heretitle').textContent = { embed: 'Before layer 0', attn: `Layer ${l} · attention`, mlp: `Layer ${l} · neurons (MLP)`, output: 'After the last layer' }[phase];
