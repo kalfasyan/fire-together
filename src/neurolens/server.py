@@ -25,7 +25,7 @@ class TextIn(BaseModel):
 
 
 def create_app(text: Model, vision: Model, data_dir: Path, cache_dir: Path) -> FastAPI:
-    app = FastAPI(title="NeuroLens")
+    app = FastAPI(title="Fire Together")
     models = {m.name: m for m in (text, vision)}
 
     # Warm the neuron dictionaries in the background; requests build them on demand otherwise.

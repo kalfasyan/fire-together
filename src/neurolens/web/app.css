@@ -14,7 +14,8 @@ button[aria-pressed=true]{background:var(--c1);border-color:var(--c1)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 header{padding-block:22px 14px;border-bottom:1px solid var(--line)}
 header .top{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between}
-header h1{font-size:clamp(32px,5vw,48px)}
+header h1{display:flex;align-items:center;gap:.3em;font-size:clamp(32px,5vw,48px)}
+header h1 img{width:1.1em;height:1.1em;flex:none}
 header p{margin:6px 0 0;color:var(--mut);max-width:60ch}
 .modes,.chips{display:flex;flex-wrap:wrap;gap:8px}
 .chips{margin-top:14px}

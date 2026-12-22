@@ -2,7 +2,7 @@
 
 The website is live at <https://fire-together.vercel.app>.
 
-NeuroLens can run as a website with no server. [vercel.json](../vercel.json) builds it on
+Fire Together can run as a website with no server. [vercel.json](../vercel.json) builds it on
 [Vercel](https://vercel.com) (the free Hobby plan is enough), and any static host can serve the same folder.
 
 ## How it works
