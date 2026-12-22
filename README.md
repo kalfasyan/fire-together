@@ -30,6 +30,11 @@ uv run neurolens serve --host 0.0.0.0           # then open http://<your compute
 
 The server has no login, so do this only on a network you trust.
 
+### Public website
+
+`vercel.json` builds the static site on [Vercel](https://vercel.com) with `scripts/build-site.sh`. Setup and limits:
+[docs/site.md](docs/site.md).
+
 ### Docker
 
 ```bash
