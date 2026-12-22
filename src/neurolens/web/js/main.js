@@ -4,7 +4,7 @@ import { Example, NeuronDictionary, fetchJSON, layerOf, phaseOf, stageLabel } fr
 import { NeuronGrid, cellAt, touchedNeuron } from './grid.js';
 import { renderAbout } from './about.js';
 import { bindBlueprint, renderBlueprint } from './blueprint.js';
-import { bindLesson, renderLesson, toLesson } from './lesson.js';
+import { bindLesson, move, renderLesson, toLesson } from './lesson.js';
 import { moveMap, renderMap } from './map.js';
 import { bindTerms } from './terms.js';
 import { bind3d, render3d } from './view3d.js';
@@ -26,7 +26,16 @@ const app = {
   dicts: new Map(),
   status: '',
   playing: false,
-  play(on) { setPlaying(on); },
+  tour: false, // running through the layers, playing or paused
+  pace: 'Normal',
+  play(on, onward = false) { setPlaying(on, onward); },
+  nudge(by) { // one part back or ahead by hand: pause, but stay in the run
+    const s = Math.max(0, Math.min(lastStage(), S.stage + by));
+    if (s === lastStage()) return this.jump(s);
+    setPlaying(false, false, true);
+    this.setStage(s);
+  },
+  setPace(p) { this.pace = p; if (this.playing) wait(); renderLesson(this); },
   jump(s) { setPlaying(false); S.guide = null; this.setStage(s); }, // a move by the student stops autoplay
   open(s) { this.jump(s); toLesson(); }, // a part tapped in the model diagram
   guide(g) { setPlaying(false); S.guide = g; this.setStage(g === 'intro' ? 0 : lastStage()); }, // introduction or conclusion
@@ -65,24 +74,38 @@ for (const v of Object.keys(VIEWS)) $(`v-${v}`).onclick = () => { S.view = v; ap
 bind3d(app);
 bindBlueprint(app);
 bindTerms();
-bindLesson();
+bindLesson(app);
 if (matchMedia('(max-width:700px)').matches) $('explore').open = false; // long, optional and best opened on purpose
 
 // ------------------------------------------------------------------ controls
 const lastStage = () => 2 * app.ex.dims.L + 1;
+// Seconds per part: enough to watch the picture and read its two short sentences.
+const PACES = { Slow: 9, Normal: 6, Fast: 3 };
 let timer = 0;
-function setPlaying(on) {
-  clearInterval(timer);
+function wait() { clearTimeout(timer); timer = setTimeout(advance, PACES[app.pace] * 1000); }
+function advance() {
+  if (document.hidden) return wait(); // nobody is watching
+  if (S.stage + 1 >= lastStage()) return app.jump(lastStage()); // the answer is a normal lesson chapter
+  app.setStage(S.stage + 1);
+  wait();
+}
+// `onward` starts with the next part at once; `stay` keeps a paused run open.
+function setPlaying(on, onward = false, stay = false) {
+  clearTimeout(timer);
   app.playing = on;
+  app.tour = on || stay;
   $('play').textContent = on ? 'Pause' : 'Play';
   if (!on) return;
   S.guide = null;
-  if (S.stage >= lastStage()) app.setStage(0);
-  timer = setInterval(() => (S.stage >= lastStage() ? setPlaying(false) : app.setStage(S.stage + 1)), 600);
+  if (onward) return advance();
+  app.setStage(S.stage >= lastStage() ? 0 : S.stage);
+  wait();
 }
-$('play').onclick = () => setPlaying($('play').textContent === 'Play');
-$('prev').onclick = () => app.jump(Math.max(0, S.stage - 1));
-$('next').onclick = () => app.jump(Math.min(lastStage(), S.stage + 1));
+const toggle = () => { if (app.playing) app.nudge(0); else setPlaying(true, app.tour); };
+app.toggle = toggle;
+$('play').onclick = toggle;
+$('prev').onclick = () => (app.tour ? app.nudge(-1) : app.jump(Math.max(0, S.stage - 1)));
+$('next').onclick = () => (app.tour ? app.nudge(1) : app.jump(Math.min(lastStage(), S.stage + 1)));
 $('stage').oninput = e => app.jump(+e.target.value);
 $('thr').oninput = e => { S.thr = +e.target.value; $('thrv').textContent = S.thr.toFixed(2); app.redraw(false); };
 $('unpin').onclick = () => { S.pinned = null; if (S.colorBy === 'neuron') S.colorBy = 'activity'; app.redraw(false); };
@@ -95,8 +118,8 @@ for (const k of ['activity', 'attention', 'neuron']) {
 addEventListener('keydown', e => {
   const a = document.activeElement;
   if (!app.ex || e.altKey || e.ctrlKey || e.metaKey || a?.matches('input, textarea')) return;
-  if (e.key === 'ArrowRight') $('stepnext').click();
-  if (e.key === 'ArrowLeft') $('stepback').click();
+  if (e.key === 'ArrowRight') move(app, 1);
+  if (e.key === 'ArrowLeft') move(app, -1);
 });
 
 $('mlpc').onclick = e => { const i = e.pointerType === 'mouse' ? cellAt(e.currentTarget, e) : touchedNeuron(e.currentTarget, e, app.ex.mlpRow(layerOf(S.stage, app.ex.dims.L), S.tok)); if (i >= 0) app.pin(layerOf(S.stage, app.ex.dims.L), i); };

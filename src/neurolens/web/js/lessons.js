@@ -115,6 +115,20 @@ function lateSteps(c) {
   const top = [...adds.keys()].sort((x, y) => adds[y] - adds[x]).slice(0, 3);
   return L > 3 && top.every(i => i >= 2 * L - 4) ? ', and here the last few add the most' : '';
 }
+// Captions while the layers run: two short sentences that say what is new in this layer.
+export const TOUR = {
+  attn: c => [
+    `Layer ${c.l}: ${c.text ? 'tokens' : 'patches'} share`,
+    c.text
+      ? c.best === c.tok ? `${q(c.esc(c.tokens[c.tok]))} looks mostly at itself here (${pct(c.weights[c.best])}, ${c.headName.toLowerCase()}).`
+        : `${q(c.esc(c.tokens[c.tok]))} listens most to ${q(c.esc(c.tokens[c.best]))}${c.best === 0 ? ', the first token' : ''} (${pct(c.weights[c.best])}, ${c.headName.toLowerCase()}).`
+      : `Bright patches get the most attention from ${c.tok ? 'the yellow patch' : '[CLS]'}. The top one gets ${pct(c.weights[c.best])}.`,
+  ],
+  mlp: c => [
+    `Layer ${c.l}: neurons react`,
+    `${n(c.acts.filter(v => v > c.thr).length)} of ${n(c.acts.length)} neurons fire. If the model stopped here, its guess would ${c.peek === c.peekBefore ? 'still ' : ''}be ${q(c.esc(c.peek))}.`,
+  ],
+};
 // One neuron, with a slider for how well the pattern matches.
 const NEURON = ['A neuron is a pattern check', 'It multiplies each number by its own learned number and adds everything up. A high total means “my pattern is here”. Then a bend lets high totals through and holds low ones near zero.', {
   knob: { label: 'How well does the pattern match?', min: -3, max: 3, step: 0.1, value: 1.5, say: v => (v > 0.5 ? 'A match: the neuron fires.' : v > -0.05 ? 'A weak match: hardly any output.' : 'No match: the output stays close to zero.') },

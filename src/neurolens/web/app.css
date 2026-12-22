@@ -235,6 +235,9 @@ a{color:var(--c2)}
 #ask .right::before{content:"✓ "}
 #ask .wrong{border-color:var(--c4)}
 #ask .wrong::before{content:"✕ "}
+#caption.touring #steptext{min-height:3.3em} /* Pause stays in place between parts */
+#pace{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+#pace>button{min-height:44px}
 #knob{display:grid;gap:2px}
 #knob label{font-weight:600}
 #knobrange{width:100%;height:44px;margin:0;accent-color:var(--c3);touch-action:pan-y}
