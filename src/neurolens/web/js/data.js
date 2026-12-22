@@ -5,7 +5,8 @@ const bytes = b64 => Uint8Array.from(atob(b64), c => c.charCodeAt(0));
 export async function fetchJSON(url, onProgress = () => {}, init) {
   const r = await fetch(url, init);
   if (!r.ok) throw new Error(`${r.status} ${(await r.text()).slice(0, 200)}`);
-  const total = +r.headers.get('content-length') || 0, reader = r.body.getReader(), parts = [];
+  const total = r.headers.get('content-encoding') ? 0 : +r.headers.get('content-length') || 0, // a compressed size would not match
+     reader = r.body.getReader(), parts = [];
   let got = 0;
   for (;;) {
     const { done, value } = await reader.read();

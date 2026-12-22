@@ -14,6 +14,23 @@ jobs:
       - run: uv run ruff check
       - run: uv run pytest
 
+  site:
+    # The public website (deployed by Vercel from vercel.json) must build from the real weights.
+    # The result is kept as an artifact to inspect.
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: bash scripts/build-site.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: site
+          path: dist
+          retention-days: 7
+
   parity:
     # Checks the NumPy forward pass against Hugging Face transformers on the real weights.
     runs-on: ubuntu-latest
