@@ -18,7 +18,7 @@ function renderTall(app) {
   const box = (y, title, sub, stroke = C.mut, x = left, bw = w) => { p.box(x, y, bw, 46, { fill: C.cell, stroke }); p.text(title, x + bw / 2, y + (sub ? 16 : 23), { align: 'center', bold: true, max: bw - 8 }); if (sub) p.text(sub, x + bw / 2, y + 33, { align: 'center', size: 12, color: C.mut, max: bw - 8 }); };
   const down = (a, b, x = mid) => p.arrow(x, a, x, b - 1, C.mut, 1.5);
   p.arrow(x0, 0, x0, height - 4, C.now, 5);
-  p.text(attn ? `Attention in layer ${l}` : `Neurons (MLP) in layer ${l}`, left, 14, { bold: true, color: attn ? C.attn : '#ff8068' });
+  p.text(attn ? `Attention in layer ${l}` : `Neurons (MLP) in layer ${l}`, left, 14, { bold: true, color: attn ? C.attn : C.mlp });
   p.arrow(x0 + 4, 55, left - 1, 55, color); box(32, 'Rescale', 'layer norm: a standard size');
   const back = y => { p.line(mid, y - 14, mid, y, color); p.arrow(mid, y, x0 + 14, y, color); p.dot(x0, y, 12, C.bg); p.x.strokeStyle = color; p.x.lineWidth = 2; p.x.beginPath(); p.x.arc(x0, y, 12, 0, 7); p.x.stroke(); p.text('+', x0, y, { align: 'center', size: 17, bold: true, color }); p.text('added to the running total', mid + 8, y + 16, { size: 12, color: C.mut, align: 'center', max: w }); };
   if (attn) {

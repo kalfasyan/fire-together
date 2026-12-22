@@ -1,4 +1,4 @@
-:root{color-scheme:dark;--bg:#0b1433;--panel:#101c44;--cell:#16214a;--line:#24326a;--ink:#eef1ff;--mut:#9aa6d6;--c1:#3b4fd8;--c2:#4fc1c6;--c3:#f7e463;--c4:#e8452c}
+:root{color-scheme:dark;--bg:#1f2540;--panel:#273052;--cell:#303a60;--line:#46517e;--ink:#f1eee6;--mut:#b0b8d6;--c1:#5465ac;--c2:#8fc1c0;--c3:#f0dca0;--c4:#de8b75;--idea:#37364c;--ok:#32545c;--tip:#161b31}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;background:var(--bg);color:var(--ink)}
 body{font:16px/1.5 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
@@ -53,7 +53,7 @@ canvas.grid{width:100%;max-width:640px;margin-inline:auto;display:block;border-r
 /* label positions follow activationLevel() in colors.js: log1p(v) / log1p(4) */
 .lt{position:relative;display:flex;justify-content:space-between;font-size:13px;color:var(--mut)}
 .lt [style]{position:absolute;transform:translateX(-50%)}
-#tip{position:fixed;pointer-events:none;background:#050a1f;border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:13px;display:none;z-index:9;max-width:240px}
+#tip{position:fixed;pointer-events:none;background:var(--tip);border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:13px;display:none;z-index:9;max-width:240px}
 .toplist{display:flex;flex-wrap:wrap;gap:6px}
 .toplist button{min-height:36px;font-size:14px;padding:0 10px}
 .bars{display:grid;gap:5px;margin-top:6px}
@@ -75,7 +75,7 @@ footer{border-top:1px solid var(--line);padding-block:18px 30px;color:var(--mut)
 canvas.grid.narrow{max-width:420px}
 .imgside button{align-self:flex-start}
 
-/* architecture map: attention is always cyan, MLP always red, "you are here" always yellow */
+/* architecture map: attention is always teal, MLP always coral, "you are here" always yellow */
 #map{padding-block:6px 12px}
 #mapbox{overflow-x:auto}
 #mapsvg{display:block;height:308px;font-size:12px}
@@ -138,11 +138,11 @@ canvas.grid.narrow{max-width:420px}
 #beyond{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:14px;align-items:start}
 #beyond>*{border-radius:14px;padding:14px 16px;border:1px solid var(--line)}
 #beyond p{margin:6px 0 0}
-.idea{display:flex;gap:14px;background:#2a2a3d;border-color:var(--c3)!important}
+.idea{display:flex;gap:14px;background:var(--idea);border-color:var(--c3)!important}
 .idea svg{flex:none;width:38px;height:38px;fill:none;stroke:var(--c3);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .idea b{color:var(--c3);font-size:17px}
 .check .row{margin-top:10px}
-.check .right{border-color:var(--c2);background:#15484f}
+.check .right{border-color:var(--c2);background:var(--ok)}
 .check .wrong{border-color:var(--c4)}
 .more{grid-column:1/-1}
 .recap{background:var(--panel)}
@@ -157,7 +157,7 @@ summary::-webkit-details-marker{display:none}
 .more details>div{padding:0 0 14px 20px;max-width:70ch}
 .math{font-size:18px;line-height:1.8}
 .math+p i,.math i{font-style:normal;font-weight:600}
-i.y{color:var(--c3)}i.c{color:var(--c2)}i.r{color:#ff8068}
+i.y{color:var(--c3)}i.c{color:var(--c2)}i.r{color:var(--c4)}
 .gelu{display:block;width:min(100%,300px);margin-top:8px;font-size:12px}
 .gelu text{fill:var(--mut)}
 .keyline{font-size:14px;color:var(--mut);margin:8px 0 0}
@@ -232,7 +232,7 @@ a{color:var(--c2)}
 #ask .row{margin-top:8px}
 #ask p{font-size:16px;margin:8px 0 0}
 #ask button:disabled{cursor:default;color:inherit}
-#ask .right{border-color:var(--c2);background:#15484f}
+#ask .right{border-color:var(--c2);background:var(--ok)}
 #ask .right::before{content:"✓ "}
 #ask .wrong{border-color:var(--c4)}
 #ask .wrong::before{content:"✕ "}
@@ -246,7 +246,7 @@ a{color:var(--c2)}
 .mistake p{padding-left:26px;position:relative}
 .mistake p::before{position:absolute;left:0;font-weight:700}
 .mistake .no{color:var(--mut)}
-.mistake .no::before{content:"✕";color:#ff8068}
+.mistake .no::before{content:"✕";color:var(--c4)}
 .mistake .yes::before{content:"✓";color:var(--c2)}
 .recap details{border-top:1px solid var(--line)}
 .recap details:first-of-type{margin-top:8px}

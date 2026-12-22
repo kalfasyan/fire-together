@@ -103,7 +103,7 @@ function draw(app) {
   const who = text ? `“${shown(ex.tokens[S.tok]).trim()}”` : S.tok ? 'the selected patch' : '[CLS]';
   $('viewnote').textContent = {
     embed: `Each ${text ? 'token' : 'patch'} has its own lane through the model. The yellow lane belongs to ${who}. Drag to turn, tap a plate to open it.`,
-    attn: `Attention plate: lanes may cross here. Cyan lines bring information from other lanes to ${who}. Brighter squares get more attention.`,
+    attn: `Attention plate: lanes may cross here. Teal lines bring information from other lanes to ${who}. Brighter squares get more attention.`,
     mlp: `Neuron plate: lanes do not cross here. Each ${text ? 'token' : 'patch'} is processed alone. Brighter squares mean more neuron activity.`,
     output: `The yellow lane has passed every plate, and its numbers are turned into the answer.${text || !S.tok ? '' : ' For images, the answer is read from [CLS].'}`,
   }[phase];

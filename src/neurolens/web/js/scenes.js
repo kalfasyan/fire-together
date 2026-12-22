@@ -27,7 +27,7 @@ function sum(p, t, rows) {
     for (let i = 0; i < 3; i++) p.box(x + k * cw - 2, 46 + i * 100, cw + 3, h + 4, { stroke: C.now, lw: 2, r: 3 });
     p.text(`Outlined column: ${num(rows[0].v[k])} + ${num(rows[1].v[k])} = ${num(rows[2].v[k])}`, p.W / 2, 316, { align: 'center', color: C.now });
   });
-  p.text(`Showing the first ${n} of ${rows[0].v.length} numbers · cyan negative, red positive`, p.W / 2, 343, { max: p.W - 16, size: p.narrow ? 11 : 12, color: C.mut, align: 'center' });
+  p.text(`Showing the first ${n} of ${rows[0].v.length} numbers · teal negative, coral positive`, p.W / 2, 343, { max: p.W - 16, size: p.narrow ? 11 : 12, color: C.mut, align: 'center' });
 }
 
 // ------------------------------------------------------------------ the question
@@ -426,7 +426,7 @@ const oneNeuron = (p, c, t) => {
     p.box(bx, Y(3), 40, y0 - Y(3), { stroke: C.line, r: 4 });
     p.box(bx, y0 - bh, 40, bh, { fill: C.mlp, r: 3 });
     p.text(num(out), bx + 48, y0 - Math.max(8, bh - 8), { bold: true });
-    p.text(on ? 'fires' : 'quiet', bx + 20, y0 + 22, { align: 'center', bold: true, color: on ? '#ff8068' : C.mut });
+    p.text(on ? 'fires' : 'quiet', bx + 20, y0 + 22, { align: 'center', bold: true, color: on ? C.mlp : C.mut });
     p.text('output', bx + 20, Y(3) - 14, { align: 'center', size: 13, color: C.mut });
   });
 };
